@@ -25,7 +25,7 @@ You are the mayor of a village on a floating island with six dungeons around it.
 - **Saved games:** as many as you like, a quick save, and the start of each of the last four days kept automatically.
 - **Easy to add to.** Monsters, bosses, shops, villagers, adventurers, items, dungeons and towns are plain data: see [township/docs/CONTENT.md](township/docs/CONTENT.md).
 
-It needs a browser with WebGL 2, which any recent Chrome, Edge, Firefox or Safari has. The main keys: **B** build, **G** roads, **H** heroes, **J** dungeons, **T** town, **M** mayor, **V** watch a fight, **K** quick save, **L** saved games, **Space** pause. The full list, with touch controls, is in [its guide](township/README.md#controls).
+It needs a browser with WebGL 2, which any recent Chrome, Edge, Firefox or Safari has. The main keys: **B** build, **G** roads, **H** heroes, **J** dungeons, **T** town, **M** mayor, **V** watch a fight, **K** quick save, **L** saved games, **Space** pause. On a touch screen everything can be done with fingers: drag to look around, pinch to zoom, twist two fingers to turn the map, hold the ground to walk the mayor. The full list is in [its guide](township/README.md#controls).
 
 Saves stay in the browser you play in, so clearing its data deletes them. It has been tested in Chromium only, at desktop and phone sizes; not yet in Firefox or Safari, or on a real phone.
 

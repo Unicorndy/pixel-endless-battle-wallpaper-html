@@ -36,5 +36,9 @@ export class Camera {
     const i = ZOOMS.reduce((b, z, j) => (Math.abs(z - this.wantZoom) < Math.abs(ZOOMS[b] - this.wantZoom) ? j : b), 0), next = ZOOMS[clamp(i + n, 0, ZOOMS.length - 1)]; if (next === this.wantZoom) return;
     if (at) { const g = this.ground(at.x, at.y), k = 1 - this.wantZoom / next; this.look(this.tx + (g.x - this.tx) * k, this.tz + (g.z - this.tz) * k); } this.wantZoom = next;
   }
+  /** Quarter turns; 1 is clockwise on the screen. */
   turn(n) { this.wantYaw += (n * Math.PI) / 2; }
+  /** Two fingers turning the view: it follows them from where it was, and settles on a quarter turn when they lift. */
+  twist(from, by) { this.wantYaw = from + by; }
+  settle(from) { const q = (this.wantYaw - from) / (Math.PI / 2); this.wantYaw = from + (Math.sign(q) * Math.floor(Math.abs(q) + 0.72) * Math.PI) / 2; }
 }

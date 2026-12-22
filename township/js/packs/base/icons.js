@@ -170,6 +170,9 @@ export const icons = {
   trash: icon(`
     ....kkkk.... .kkkkkkkkkk. .kssssssssk. .kkkkkkkkkk. ..kgsgsgsk.. ..kgsgsgsk..
     ..kgsgsgsk.. ..kgsgsgsk.. ..kgsgsgsk.. ..kgsgsgsk.. ..kkkkkkkk.. ............`),
+  minus: icon(`
+    ............ ............ ............ ............ .kkkkkkkkkk. .kwwwwwwwwk.
+    .kwwwwwwwwk. .kkkkkkkkkk. ............ ............ ............ ............`),
   turn: icon(`
     ............ ...kkkkkk.kk ..kwwwwwwkwk .kwwkkkkwwwk .kwk....kwwk .kwk...kwwwk
     .kwk...kkkkk .kwwk....kk. ..kwwkkkkwk. ...kwwwwwk.. ....kkkkk... ............`),

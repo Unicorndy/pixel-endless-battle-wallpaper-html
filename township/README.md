@@ -44,18 +44,20 @@ Press **L** (or the disk button, top right) for your saved games.
 | | Mouse and keyboard | Touch |
 |---|---|---|
 | Look around | drag, or WASD / arrows | drag |
-| Zoom | wheel, or + and - | pinch |
-| Turn the view | Q and E | |
+| Zoom | wheel, or + and - | pinch, or the - and + buttons |
+| Turn the view | Q and E | twist two fingers, or the round-arrow buttons |
 | Select | click | tap |
-| Walk the mayor | right-click the ground | open Mayor, then tap the ground |
-| Build | B, pick a card, click; R turns it | Build, pick a card, tap a spot, confirm |
-| Road | G, then drag | Roads, then drag |
+| Walk the mayor | right-click the ground | press and hold the ground |
+| Build | B, pick a card, click; R turns it | Build, pick a card, tap a spot, Place; Turn turns it |
+| Road | G, then drag | Roads, then drag one finger; two move the view |
 | Panels | H adventurers, J dungeons, T town, M mayor | the buttons at the bottom |
-| Watch a fight | V, or click the small picture | "Watch" |
-| Saved games | L; quick save with K | the menu |
+| Watch a fight | V, or click the small picture; V again for the next party | "Watch", then "Next party" |
+| Saved games | L; quick save with K | the menu: "Save game" and "Quick save" |
 | Powers | 1 to 5, then click | tap, then tap a spot |
-| Pause | Space | the speed button |
-| Back out | Esc | |
+| Pause | Space | the pause button |
+| Back out | Esc | "Stop", "Back to town", or the cross on a panel |
+
+Everything the keys do can be done by touch. The four view buttons appear on touch screens, bottom right (top right in a fight on a phone).
 
 Sound is off until you turn it on (top right). The menu also has plain lettering, screen shake and picture sharpness.
 
@@ -70,7 +72,7 @@ Sound is off until you turn it on (top right). The menu also has plain lettering
 ```
 node township/tools/build.mjs            # writes "Endless Township.html"
 node --test township/tests/              # content, rules, saves, long games, build (about 10 s)
-node township/tools/check.mjs            # plays the built page in a real browser (about 40 s)
+node township/tools/check.mjs            # plays the built page in a real browser (about a minute)
 ```
 
 Special effects are pixelfx (this repository). Its licence travels inside the built file.

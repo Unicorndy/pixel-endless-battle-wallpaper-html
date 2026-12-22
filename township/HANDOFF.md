@@ -16,6 +16,10 @@ in the dungeons. Both done: see "Saving and loading" and "Watching the fights" i
 Third request, same day: panels could not scroll and hid what was at the bottom. Fixed; `check.mjs scroll swipe` guards it. The root
 `README.md` now presents both games.
 
+Fourth request, same day: turn the map by touch, and make sure touch can do everything the keys can. Done: twist or buttons to turn, buttons to
+zoom, hold to walk the mayor, Quick save in the menu. `check.mjs fingers sideways tablet` does each key's work by touch at three sizes. **A new
+key needs a touch way too**: add both, and a line in that check (`byTouch` in `tools/check.mjs`) and in the menu's two lists (`menu` in `js/ui/panels.js`).
+
 ## Decisions
 
 | Decision | Why |
@@ -54,7 +58,7 @@ In the base game: 26 monsters, 9 bosses, 11 classes, 13 villagers, 26 buildings,
 |---|---|
 | `node township/tools/build.mjs` | writes the built file. **Run after every change** |
 | `node --test township/tests/` | content, rules, saves, long games, build |
-| `node township/tools/check.mjs [mouse dungeon touch shelf scroll swipe saves]` | plays the built page with real clicks and taps |
+| `node township/tools/check.mjs [mouse dungeon touch shelf scroll swipe fingers sideways tablet saves]` | plays the built page with real clicks and taps |
 | `node township/tools/duel.mjs [dungeon ...]` | how long fights last, who wins |
 | `node township/tools/bot.mjs 60 fernvale 5` | plays an hour with no screen, prints how the town fared |
 | `node township/tools/grow.mjs 14 fernvale 5 /tmp/town.json roads` | writes a grown town's save |
@@ -73,6 +77,8 @@ In the base game: 26 monsters, 9 bosses, 11 classes, 13 villagers, 26 buildings,
 - WebGL wipes the canvas after each frame: a picture for a save must be read in the same step it is drawn (`grab` in `app.js`).
 - `#ui > * { pointer-events: none }` outranked `.panel`, so the wheel fell through panels to the map and nothing scrolled. Checks that scroll from script
   cannot see this: use real wheel and touch events over plain text, and leave over half a second between wheel turns.
+- Browsers merge quick finger movements into one event, and Chrome drops a tap within about 0.1 s of a swipe. The first movement of a drag must
+  count, and checks must pause like a person.
 - Moving an element in the page resets its scrolling. `patch()` in `js/ui/dom.js` takes out what has gone first, so that an open panel stays put.
 - A class name is shared by the whole page: a new `.tag` once moved the title's `p.tag`. Scope new styles to their panel.
 
@@ -80,6 +86,7 @@ In the base game: 26 monsters, 9 bosses, 11 classes, 13 villagers, 26 buildings,
 
 - Saves in the account were tested against a stand-in database, not yet by playing the online copy on two devices.
 - Frame rate on a real graphics card has not been measured, only software drawing.
+- Names that show when a mouse rests on an icon have no touch version.
 - Not tried in Safari or Firefox, or on a real phone (phone layouts were checked in Chromium at phone sizes).
 - Gold piles up late (about 100,000 after 80 minutes): something grand to spend it on would help.
 - The forge and rift bosses are beyond what a bot reaches in 80 minutes. They are covered by `duel.mjs`, not by long play.

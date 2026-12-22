@@ -5,6 +5,7 @@ import { Sim } from "../js/sim/sim.js";
 import { bossOf, floorLevel } from "../js/sim/delve.js";
 import { arrive } from "../js/sim/people.js";
 import { canReach, reachable } from "../js/sim/town.js";
+import { Camera } from "../js/render/camera.js";
 import { find } from "../tools/bot.mjs";
 import { fresh, full, reg, run, sane } from "./helpers.js";
 
@@ -40,4 +41,9 @@ test("heavy taxes make adventurers unhappy", { timeout: 20000 }, () => { const m
 test("bosses fall to a strong party, and the dungeon goes deeper", { timeout: 20000 }, () => {
   const sim = fresh(), was = floorLevel(sim, "burrow", 1); sim.S.gold = 9000; for (let i = 0; i < 2; i++) arrive(sim, { cls: ["cleric", "mage"][i], lvl: 14 }); assert.equal(sim.adventurers().length, 4); for (const a of sim.adventurers()) { a.lvl = 14; a.gear = { weapon: "steel_arms", armor: "plate_armor" }; } for (let i = 0; i < 900 && !sim.S.bosses[bossOf(sim, "burrow")] && !(sim.S.dungeons.burrow.clears > 0); i++) { for (const a of sim.adventurers()) { a.mood = 90; a.energy = 100; if (a.zone === "town") a.hp = a.maxHp; } sim.S.dungeons.burrow.bounty = 400; run(sim, 1); }
   assert.ok(sim.S.dungeons.burrow.clears > 0, "the burrow was not cleared"); assert.ok(floorLevel(sim, "burrow", 1) > was);
+});
+test("turning the view by hand settles on a quarter turn, either way", () => {
+  const c = new Camera(), y = c.wantYaw, Q = Math.PI / 2, end = (by) => { c.twist(y, by); c.settle(y); return Math.round(((c.wantYaw - y) / Q) * 1000) / 1000 + 0; };
+  assert.equal(end(0.2), 0); assert.equal(end(-0.2), 0); assert.equal(end(0.6), 1); assert.equal(end(-0.6), -1); assert.equal(end(Q * 2.1), 2); assert.equal(end(-Q * 3), -3);
+  c.wantYaw = y; const at = () => { for (let i = 0; i < 200; i++) c.update(0.05); const o = c.project(0, 0, 0), p = c.project(3, 0, 0); return Math.atan2(p.y - o.y, p.x - o.x); }, a = at(); c.turn(1); const b = at(); assert.ok(Math.sin(b - a) > 0, "1 turns the picture clockwise");
 });
