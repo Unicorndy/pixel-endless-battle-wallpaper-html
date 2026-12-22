@@ -1,0 +1,43 @@
+// The rules, without a screen: saves, building, money, moods, bosses.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Sim } from "../js/sim/sim.js";
+import { bossOf, floorLevel } from "../js/sim/delve.js";
+import { arrive } from "../js/sim/people.js";
+import { canReach, reachable } from "../js/sim/town.js";
+import { find } from "../tools/bot.mjs";
+import { fresh, full, reg, run, sane } from "./helpers.js";
+
+test("the same seed and the same orders give the same town", { timeout: 20000 }, () => { const a = fresh(), b = fresh(); run(a, 240, {}); run(b, 240, {}); assert.equal(a.save(), b.save()); });
+test("a loaded save goes on exactly like the original", { timeout: 20000 }, () => { const a = fresh(); run(a, 200, {}); const b = Sim.load(reg, JSON.parse(a.save())); assert.equal(b.S.actors.length, a.S.actors.length); assert.equal(b.beauty, a.beauty); assert.equal(b.homes, a.homes); run(b, 200, {}); sane(b); assert.ok(b.S.time > a.S.time); });
+test("a save survives content being taken away, and content being added", { timeout: 20000 }, () => {
+  const a = fresh({ town: "saltmere" }, full); a.S.rank = 2; a.S.gold = 9000; a.S.res.timber = 200; const at = find(a, "fishmonger"); assert.ok(at); assert.ok(a.build("fishmonger", ...at).ok); run(a, 60); sane(a);
+  const c = fresh({}, full); c.S.rank = 2; c.S.gold = 9000; c.S.res.timber = 200; const q = find(c, "fishmonger"); c.build("fishmonger", ...q); c.adventurers()[0].gear.boots = "sea_boots"; run(c, 60); const less = Sim.load(reg, JSON.parse(c.save())); assert.ok(!less.S.buildings.some((b) => b.def === "fishmonger")); run(less, 120); sane(less);
+  const old = fresh(); run(old, 30); const more = Sim.load(full, JSON.parse(old.save())); assert.ok(more.S.dungeons.seacave && more.S.res.pearls !== undefined); run(more, 60); sane(more);
+});
+test("every town leaves room to build, and a way to every dungeon", () => {
+  for (const t of full.all("towns")) for (const seed of [1, 2]) { const sim = fresh({ town: t.id, seed }, full), m = sim.map; let room = 0; for (let z = -8; z < 8; z++) for (let x = -8; x < 8; x++) if (sim.canBuild("cottage", x, z, 0).ok) room++; assert.ok(room > 90, `${t.id} has only ${room} places for a cottage`); for (const [id, s] of Object.entries(m.sites)) { const L = Math.hypot(s.x, s.z), p = m.near(s.x - (s.x / L) * 2.1, s.z - (s.z / L) * 2.1); assert.ok(sim.reach[m.idx(p.x, p.z)], `no way to ${id} in ${t.id}`); } }
+});
+test("a save made in the middle of a boss fight keeps the boss", () => {
+  const sim = fresh(); sim.S.gold = 9000; for (const cls of ["cleric", "mage"]) arrive(sim, { cls, lvl: 6 }); for (const a of sim.adventurers()) a.lvl = 6; let boss = null;
+  for (let i = 0; i < 1500 && !boss; i++) { for (const a of sim.adventurers()) { a.mood = 90; a.energy = 100; a.hp = a.maxHp; } sim.S.dungeons.burrow.bounty = 400; run(sim, 1); boss = sim.S.actors.find((a) => a.boss); }
+  assert.ok(boss, "no party reached the boss"); const again = Sim.load(reg, JSON.parse(sim.save())), b = again.actor(boss.id); assert.ok(b, "the boss is gone"); assert.equal(b.hp, boss.hp); run(again, 120); sane(again);
+});
+test("a save from another version is refused politely", { timeout: 20000 }, () => assert.throws(() => Sim.load(reg, { v: 99 }), /different version/));
+test("building: costs, land, and doors", { timeout: 20000 }, () => {
+  const sim = fresh(), at = find(sim, "cottage"), g = sim.S.gold; assert.ok(sim.build("cottage", ...at).ok); assert.ok(sim.S.gold < g); assert.match(sim.build("cottage", ...at).why, /Something stands there/);
+  assert.match(sim.canBuild("cottage", 25, 25, 0).why, /./); sim.S.gold = 0; const b = find(sim, "cottage"); assert.match(sim.build("cottage", ...b).why, /Not enough gold/); assert.match(sim.canBuild("tavern", ...b).why, /rank of hamlet/);
+});
+test("nothing can be built that walls in a door, however hard one tries", { timeout: 20000 }, () => {
+  const sim = fresh(); sim.S.rank = 2; let n = 0; for (let k = 0; k < 400; k++) { sim.S.gold = 1e5; for (const r in sim.S.res) sim.S.res[r] = 1e4; const x = sim.rng.int(-11, 11), z = sim.rng.int(-11, 11); if (sim.build(sim.rng.pick(["cottage", "weaponsmith", "inn", "garden", "watchtower"]), x, z, sim.rng.int(0, 3)).ok) n++; }
+  assert.ok(n > 12, `only ${n} buildings fitted`); for (const b of sim.S.buildings) assert.ok(canReach(sim, b), `${b.def} at ${b.x},${b.z} cannot be reached`); assert.ok(reachable(sim).some(Boolean));
+});
+test("a sale pays the shop and the taxman, and the buyer gets the goods", { timeout: 20000 }, () => {
+  const sim = fresh(); sim.S.gold = 5000; sim.S.res.ore = 200; sim.S.res.timber = 200; const at = find(sim, "weaponsmith"); sim.build("weaponsmith", ...at); for (const a of sim.adventurers()) { a.gold = 500; a.gear = {}; } run(sim, 150);
+  assert.ok((sim.S.stats.sales ?? 0) > 0, "nothing was sold in 150 seconds"); assert.ok(sim.adventurers().some((a) => a.gear.weapon)); const led = [sim.S.ledger.today, ...sim.S.ledger.days]; assert.ok(led.some((d) => d.shops > 0)); assert.ok(led.some((d) => d["sales tax"] > 0));
+});
+test("heavy taxes make adventurers unhappy", { timeout: 20000 }, () => { const mood = (sales, toll) => { const sim = fresh({ seed: 3 }); sim.S.tax.sales = sales; sim.S.tax.toll = toll; run(sim, 420, {}); const l = sim.adventurers(); return (l.reduce((s, a) => s + a.mood, 0) / Math.max(1, l.length)) + l.length * 4 - (sim.S.stats.left ?? 0) * 6; }; assert.ok(mood(5, 5) > mood(60, 60)); });
+test("bosses fall to a strong party, and the dungeon goes deeper", { timeout: 20000 }, () => {
+  const sim = fresh(), was = floorLevel(sim, "burrow", 1); sim.S.gold = 9000; for (let i = 0; i < 2; i++) arrive(sim, { cls: ["cleric", "mage"][i], lvl: 14 }); assert.equal(sim.adventurers().length, 4); for (const a of sim.adventurers()) { a.lvl = 14; a.gear = { weapon: "steel_arms", armor: "plate_armor" }; } for (let i = 0; i < 900 && !sim.S.bosses[bossOf(sim, "burrow")] && !(sim.S.dungeons.burrow.clears > 0); i++) { for (const a of sim.adventurers()) { a.mood = 90; a.energy = 100; if (a.zone === "town") a.hp = a.maxHp; } sim.S.dungeons.burrow.bounty = 400; run(sim, 1); }
+  assert.ok(sim.S.dungeons.burrow.clears > 0, "the burrow was not cleared"); assert.ok(floorLevel(sim, "burrow", 1) > was);
+});

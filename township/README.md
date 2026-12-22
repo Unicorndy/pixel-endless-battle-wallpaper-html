@@ -1,0 +1,76 @@
+# Endless Township
+
+You are the mayor of a village on a floating island, with six dungeons around it. Adventurers come for the dungeons. They need beds,
+swords and potions, and they pay tax on all of it. Build them a town worth coming back to and it grows into a city.
+
+**To play:** open `Endless Township.html` (in the folder above this one) in a browser. It is one file and needs no internet. It wants a
+browser with WebGL2, which is any recent Chrome, Edge, Firefox or Safari.
+
+## Saving and loading
+
+Press **L** (or the disk button, top right) for your saved games.
+
+| Save | When |
+|---|---|
+| Your own, under a name | "Save game" in the panel, as many as you like |
+| Quick save | K. One for each town |
+| The start of each day | by itself, the last four days of each town |
+| Where you left off | by itself, whenever you load something else or found a new town |
+
+- "Load last save" goes back to the newest save you made yourself. "Continue" on the title screen goes back to where you stopped.
+- Loading never loses your place: it is put under "Where you left off" first. A new town does not replace an old one.
+- Saves live in the browser, so clearing its data deletes them. In the copy on claude.ai they are also kept in your account, where only you can see them, and they follow you to other devices.
+- The panel can also turn the town into text, to keep or to move to another computer.
+
+## Watching the fights
+
+- While a party is in a dungeon, a **small live picture** at the top right of the town shows their fight. Click it, or press **V**, to watch full size. V again goes to the next party, Esc back to town.
+- On a phone the picture starts folded away: press "Watch", or + to open it.
+- Full size you see what each of the party is doing, their damage, healing, kills and potions, the enemies' health, and the fight told line by line. Your powers work here too.
+- When a fight you watched ends, you see who did what.
+
+## How it works
+
+1. **Build** cottages for villagers. Villagers staff shops, farms and quarries, eat food and pay house tax.
+2. **Shops** turn ore, timber, herbs and essence into goods. A shop at level 1 sells goods of tiers 1 and 2, at level 2 up to tier 4, at level 3 up to tier 6.
+3. **Adventurers** rest, shop, drink and train as they please, then gather at a dungeon and go in.
+4. **You earn** from every sale, from sales tax, from a toll on what they bring out of dungeons, and from house tax. High taxes make people leave.
+5. **Threat** builds in dungeons nobody visits. At 100% they raid the town. A bounty (needs a guild) draws adventurers to a dungeon.
+6. **Bosses** wait on the last floor. A town needs different bosses beaten to rise in rank: camp, hamlet, village, town, city, capital.
+7. **The mayor** gains levels, buys perks, answers letters, and has powers (rally, healing rain, judgement, festival, meteor) that work in town and in a dungeon you are watching.
+
+## Controls
+
+| | Mouse and keyboard | Touch |
+|---|---|---|
+| Look around | drag, or WASD / arrows | drag |
+| Zoom | wheel, or + and - | pinch |
+| Turn the view | Q and E | |
+| Select | click | tap |
+| Walk the mayor | right-click the ground | open Mayor, then tap the ground |
+| Build | B, pick a card, click; R turns it | Build, pick a card, tap a spot, confirm |
+| Road | G, then drag | Roads, then drag |
+| Panels | H adventurers, J dungeons, T town, M mayor | the buttons at the bottom |
+| Watch a fight | V, or click the small picture | "Watch" |
+| Saved games | L; quick save with K | the menu |
+| Powers | 1 to 5, then click | tap, then tap a spot |
+| Pause | Space | the speed button |
+| Back out | Esc | |
+
+Sound is off until you turn it on (top right). The menu also has plain lettering, screen shake and picture sharpness.
+
+## For whoever works on it
+
+| Read | For |
+|---|---|
+| [HANDOFF.md](HANDOFF.md) | the state of the work, decisions, what is left |
+| [docs/CONTENT.md](docs/CONTENT.md) | **adding monsters, bosses, shops, villagers, adventurers, items, dungeons, towns** |
+| [docs/DESIGN.md](docs/DESIGN.md) | how the parts fit together |
+
+```
+node township/tools/build.mjs            # writes "Endless Township.html"
+node --test township/tests/              # content, rules, saves, long games, build (about 10 s)
+node township/tools/check.mjs            # plays the built page in a real browser (about 25 s)
+```
+
+Special effects are pixelfx (this repository). Its licence travels inside the built file.

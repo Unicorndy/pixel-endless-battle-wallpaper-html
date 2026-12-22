@@ -1,0 +1,199 @@
+// The game in the page: input, the loop, saving, and the object (G) that the interface talks to.
+
+import { clamp, dist } from "./core/util.js";
+import { loadContent } from "./packs/index.js";
+import { Sim } from "./sim/sim.js";
+import { footprint } from "./sim/town.js";
+import { powerState } from "./sim/progress.js";
+import { Renderer } from "./render/renderer.js";
+import { Lens, Stage } from "./render/stage.js";
+import { Saves } from "./saves.js";
+import { h, patch } from "./ui/dom.js";
+import { installArt } from "./ui/art.js";
+import { loadFont } from "./ui/font.js";
+import { Overlay } from "./ui/overlay.js";
+import { hud } from "./ui/hud.js";
+import { tell } from "./ui/fight.js";
+import { title } from "./ui/title.js";
+import { islandPicture } from "./ui/island.js";
+import { Sound, SOUND_IDS } from "./audio/sound.js";
+import { demoTown } from "./demo.js";
+
+const SAVE = "endless-township:save", PREFS = "endless-township:settings", $ = (q) => document.querySelector(q);
+const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, write = (k, v) => { try { localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v)); return true; } catch { return false; } };
+const DEFAULTS = { sound: false, music: 0.6, sfx: 0.8, plain: false, shake: true, lines: 360, lens: innerWidth >= 1000 && innerHeight >= 620 };
+const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
+const canvas = $("#view"), ui = $("#ui");
+let renderer; try { renderer = new Renderer(canvas); } catch (e) { $("#sorry").hidden = false; if (String(e?.message ?? e) !== "no-webgl2") $("#sorry small").textContent = String(e?.message ?? e); throw e; }
+const reg = loadContent(), stage = new Stage(renderer, reg), overlay = new Overlay($("#marks")), sound = new Sound(), lens = new Lens(renderer, reg, stage);
+let disk = null; try { disk = window.localStorage; } catch { /* storage is off */ }
+
+export const G = {
+  reg, stage, sound(id) { sound.play(id); }, settings: { ...DEFAULTS, ...read(PREFS) }, speed: 1, lastSpeed: 1, panel: null, select: null, hover: null, tool: null, tab: {}, notes: [], banner: null, tip: null, follow: null, sure: null, reply: null, result: null, transfer: "", mode: "title", titleState: { step: "menu" }, quiet: true, saves: new Saves(disk), busy: false, saveName: "", account: [], lensId: null, touch: matchMedia("(pointer: coarse)").matches, dirty: true, goalsShut: innerWidth < 620 || innerHeight < 520,
+  refresh() { this.dirty = true; },
+
+  // ---------------------------------------------------------------- saying things
+  say(text, tone = "info", icon = null) { note({ text, tone, icon: icon ?? (tone === "bad" ? "frown" : tone === "good" ? "smile" : "scroll") }); },
+  // ---------------------------------------------------------------- panels
+  open(p) { this.panel = p; this.sure = null; if (p !== "select") this.select = null; if (p !== "build" && this.tool?.k === "build") this.tool = null; if (p !== "letter") this.reply = null; this.refresh(); },
+  close() { this.panel = null; this.select = null; this.sure = null; this.reply = null; this.follow = null; this.sound("click"); if (this.tool?.k === "build") this.stopTool(); this.refresh(); },
+  toggle(p) { this.sound("click"); this.panel === p ? this.close() : this.open(p); },
+  panelKey() { return `${this.panel}:${this.select ? JSON.stringify(this.select) : ""}`; },
+  /** Select { a } someone, { b } a building or { d } a dungeon; look: go there too. */
+  pick(sel, look = false) { if (!sel) return this.close(); this.tool = null; this.open("select"); this.select = sel; this.sound("click"); if (look) { if (sel.b) { const b = this.sim.building(sel.b); if (b) this.show({ x: b.x + 1, z: b.z + 1 }); } else if (sel.a) { const a = this.sim.actor(sel.a); if (a && a.zone === "town") this.show(a); } } },
+  /** Look at a place in town. */
+  show(at) { if (!at) return; if (at.run) return this.sim.S.runs.some((r) => r.id === at.run) ? this.watch(at.run) : this.say("That party has left the dungeon"); if (stage.zone !== "town") this.watch("town"); this.follow = null; stage.cams.town.look(at.x, at.z); if (stage.cams.town.wantZoom < 28) stage.cams.town.wantZoom = 28; this.refresh(); },
+  watch(zone) { this.tool = null; this.hover = null; this.follow = null; if (zone !== "town" && !this.sim.S.runs.some((r) => r.id === zone)) return; if (zone !== stage.zone) this.account = []; if (zone !== "town") this.lensId = zone; stage.watch(zone); if (zone !== "town") { const c = stage.cams.room, wide = innerWidth > 860; if (innerWidth < 620) c.wantZoom = 36; c.pan(wide && innerWidth < 1000 ? 46 : 0, wide || innerHeight < 520 ? 0 : -36); c.look(c.tx, c.tz, true); } this.panel = null; this.select = null; this.refresh(); },
+  /** The run in the small window: the one chosen, or a boss fight, or whoever is out. */
+  lensRun() { const { runs } = this.sim.S, r = runs.find((q) => q.id === this.lensId) ?? runs.find((q) => q.boss) ?? runs[0] ?? null; this.lensId = r?.id ?? null; return r; },
+  nextLens() { const { runs } = this.sim.S, i = runs.indexOf(this.lensRun()); this.lensId = runs[(i + 1) % runs.length]?.id ?? null; this.sound("click"); this.refresh(); },
+  /** Watch a fight, or the next one if one is being watched. */
+  nextRun() { const { runs } = this.sim.S, i = runs.findIndex((r) => r.id === stage.zone); if (!runs.length) return this.say("Nobody is in a dungeon right now"); if (i >= 0 && runs.length < 2) return this.say("No other party is out"); this.sound("click"); this.watch(i < 0 ? this.lensRun().id : runs[(i + 1) % runs.length].id); },
+  showRaid() { const S = this.sim.S, f = S.actors.find((a) => a.side === "foe" && a.zone === "town" && a.hp > 0); this.show(f ?? this.sim.map.sites[S.raid?.d]); },
+  // ---------------------------------------------------------------- goals
+  goal(o) {
+    let c = o.check; this.sound("click"); if (c.type === "all") c = c.of.find((q) => (q.type === "built" ? this.sim.S.buildings.filter((b) => b.def === q.id && b.done).length < (q.n ?? 1) : true)) ?? c.of[0];
+    if (c.type === "built") return this.goalBuild(c.id); if (["boss", "bossIn", "charted"].includes(c.type)) { const d = c.type === "boss" ? reg.all("dungeons").find((q) => q.bosses.includes(c.id))?.id : c.id; this.open("dungeons"); this.select = d ? { d } : null; const s = this.sim.map.sites[d]; if (s) this.show(s); return; }
+    if (c.type === "heroLevel") return this.open("heroes"); if (c.type === "beauty") { this.tab.build = "beauty"; return this.open("build"); } if (c.type === "stat" && c.id === "sales") { this.tab.build = "trade"; return this.open("build"); } if (c.type === "stat" && c.id === "raidsWon") return this.goalBuild("watchtower"); this.open("town");
+  },
+  goalBuild(id) { const d = reg.get("buildings", id); if (stage.zone !== "town") this.watch("town"); this.tab.build = d.category; this.open("build"); if ((d.rank ?? 0) <= this.sim.S.rank && this.sim.canAfford(this.sim.priceOf(id))) this.startBuild(id); },
+  // ---------------------------------------------------------------- tools
+  startBuild(id) { if (this.tool?.k === "build" && this.tool.def === id) return this.stopTool(); const rot = this.tool?.rot ?? 0; if (!this.sim.canAfford(this.sim.priceOf(id))) this.say(`Not enough for a ${reg.get("buildings", id).name.toLowerCase()} yet`, "bad"); this.tool = { k: "build", def: id, rot, at: null }; if (this.panel !== "build") this.open("build"); if (innerWidth < 760) this.panel = null; this.sound("click"); if (this.touch) this.aim(innerWidth / 2, innerHeight * 0.42); else if (mouse.on) this.aim(mouse.x, mouse.y); this.refresh(); },
+  startRoad() { if (this.tool?.k === "road") return this.stopTool(); this.panel = null; this.select = null; this.tool = { k: "road", on: true }; this.sound("click"); this.refresh(); },
+  startPower(id) { const p = reg.get("powers", id), st = powerState(this.sim, id); if (!st.ready) { this.sound("no"); return this.say(st.locked ? `${p.name} unlocks at mayor level ${p.lvl}` : st.wait > 0 ? `${p.name} is ready in ${Math.ceil(st.wait)}s` : `${p.name} needs ${p.cost} influence`, "bad"); } if (p.anywhere) { const c = stage.cam; return this.cast(id, c.x, c.z); } if (this.tool?.id === id) return this.stopTool(); this.tool = { k: "power", id, at: null }; this.sound("click"); if (mouse.on && !this.touch) this.aim(mouse.x, mouse.y); this.refresh(); },
+  cast(id, x, z) { const r = this.sim.castPower(id, stage.zone, x, z); if (!r.ok) { this.sound("no"); this.say(r.why, "bad"); } this.tool = null; this.refresh(); },
+  stopTool() { this.tool = null; this.tip = null; this.refresh(); },
+  rotate() { if (this.tool?.k !== "build") return; this.tool.rot = (this.tool.rot + 1) % 4; if (this.tool.px !== undefined) this.aim(this.tool.px, this.tool.py); this.sound("click"); this.refresh(); },
+  /** Where a tool would act, for a point on the screen. */
+  aim(cx, cy) {
+    const t = this.tool; if (!t) return; const p = renderer.toArt(stage.cam, cx, cy), g = stage.groundAt(p.x, p.y);
+    if (t.k === "build") { const [w, d] = footprint(reg.get("buildings", t.def), t.rot), x = Math.round(g.x - w / 2), z = Math.round(g.z - d / 2), c = this.sim.canBuild(t.def, x, z, t.rot); t.px = cx; t.py = cy; t.at = { x, z, ok: c.ok, why: c.why, tiles: c.tiles }; this.tip = c.ok ? null : { text: c.why, ok: false, x: cx, y: cy }; } else if (t.k === "power") t.at = { x: g.x, z: g.z }; else t.at = { x: Math.floor(g.x), z: Math.floor(g.z) };
+  },
+  placeAt(at) {
+    const t = this.tool; if (!at || t?.k !== "build") return; const r = this.sim.build(t.def, at.x, at.z, t.rot); if (!r.ok) { this.sound("no"); return this.say(r.why, "bad"); } const d = reg.get("buildings", t.def), n = this.sim.S.buildings.filter((b) => b.def === t.def).length; if (d.unique || (d.max && n >= d.max) || !this.sim.canAfford(this.sim.priceOf(t.def))) this.stopTool(); else if (t.px !== undefined) this.aim(t.px, t.py); this.refresh();
+  },
+  setSpeed(n) { if (n) this.lastSpeed = n; this.speed = n; this.sound("click"); this.refresh(); },
+  // ---------------------------------------------------------------- settings and saving
+  set(k, v) { this.settings[k] = v; write(PREFS, this.settings); if (["sound", "music", "sfx"].includes(k)) { sound.apply(this.settings); sound.unlock(); } if (k === "plain") document.documentElement.classList.toggle("plain", v); if (k === "lines") resize(true); this.refresh(); },
+  // keep: the town as it was a moment ago, written whole and at once, so that it survives the page being closed. Everything else is in saves.
+  describe(live = true) { const { sim } = this, S = sim.S; if (live) this.pic = snap() ?? this.pic; return { game: S.game, town: S.name, rank: sim.rank.name, day: sim.day, gold: Math.floor(S.gold), people: sim.villagers().length, heroes: sim.adventurers().length, time: Math.round(S.time * 10), pic: this.pic ?? null }; },
+  save() { if (this.mode !== "play") return false; const k = { ...this.describe(false), name: this.sim.S.name, at: Date.now(), state: this.sim.save() }; this.keep = k; return this.saves.squeeze(() => write(SAVE, k)); },
+  /** What "Continue" goes back to: the newest of everything, which may have been saved on another device. */
+  lastSaved() { const m = this.saves.newest(), k = this.keep; return m && m.at > (k?.at ?? (k ? Infinity : 0)) ? { ...m, name: m.town } : k ?? null; },
+  /** Before going to another town: put this one on the shelf, so that nothing is lost. */
+  async leave() { if (this.mode === "play") { this.pic = snap() ?? this.pic; this.save(); } const k = this.keep; if (!k?.state) return; const id = `left-${k.game}`, was = this.saves.find(id); if (was && was.time === k.time) return; const { state, name, ...meta } = k; const r = await this.saves.put({ ...meta, town: name, id, kind: "left", name: "" }, state); if (!r.ok) this.say(r.why, "bad"); },
+  async keepAs(meta, done) { if (this.mode !== "play" || this.busy) return; this.busy = true; this.sure = null; this.sound("click"); this.refresh(); try { const r = await this.saves.put({ ...this.describe(), ...meta }, this.sim.save()); this.say(r.ok ? done : r.why, r.ok ? "good" : "bad", r.ok ? "save" : null); } catch (e) { this.say(String(e?.message ?? e), "bad"); } this.busy = false; this.refresh(); },
+  async saveGame(name, id = null) { const n = (name ?? "").trim() || `${this.sim.S.name}, day ${this.sim.day}`; this.saveName = ""; await this.keepAs({ id: id ?? `mine-${newId()}`, kind: "mine", name: n }, `Saved as ${n}`); },
+  async quickSave() { await this.keepAs({ id: `quick-${this.sim.S.game}`, kind: "quick", name: "" }, "Quick save made"); },
+  async loadGame(id) {
+    if (this.busy) return; this.busy = true; this.refresh(); const m = this.saves.find(id);
+    try { const sim = Sim.load(reg, JSON.parse(await this.saves.text(id))); await this.leave(); this.play(sim); this.save(); this.banner = { id: ++seq, text: m?.name || `${sim.S.name}, day ${sim.day}`, icon: "flag", tone: "good", t: 3 }; } catch (e) { this.sound("no"); this.say(e?.message ?? "That save could not be reached. Try again in a moment.", "bad"); if (this.mode === "title") this.titleState.why = e?.message ?? "That save could not be reached. Try again in a moment."; }
+    this.busy = false; this.sure = null; this.refresh();
+  },
+  /** The player's own last save of this town; failing that, of any; failing that, the start of a day. */
+  lastOwn() { const g = this.sim.S.game, own = (m) => m.kind === "mine" || m.kind === "quick"; return this.saves.newest((m) => m.game === g && own(m)) ?? this.saves.newest(own) ?? this.saves.newest((m) => m.game === g); },
+  loadLast() { const m = this.lastOwn(); if (m) return this.loadGame(m.id); this.sound("no"); this.say("Nothing saved yet"); },
+  async deleteGame(id) { this.sure = null; this.sound("click"); this.refresh(); await this.saves.remove(id); this.refresh(); },
+  async exportSave() { this.save(); const s = this.sim.save(); this.transfer = s; try { await navigator.clipboard.writeText(s); this.say("Copied. Paste it into the same box in the other browser.", "good"); } catch { this.say("Select the text in the box and copy it", "info"); } this.refresh(); },
+  importSave() { try { const S = JSON.parse(this.transfer); const sim = Sim.load(reg, S); this.transfer = ""; this.leave(); this.play(sim); this.save(); this.say(`Welcome to ${S.name}`, "good"); } catch { this.say("That text is not a saved town", "bad"); this.sound("no"); } },
+  resume() { const last = this.lastSaved(); if (last?.id) return this.loadGame(last.id); try { this.play(Sim.load(reg, JSON.parse(this.keep.state))); } catch (e) { this.titleState.why = String(e.message ?? e); this.refresh(); } },
+  begin(town, name, mayor) { this.leave(); this.play(Sim.create(reg, { town, name, mayor })); this.save(); this.banner = { id: ++seq, text: `${name} is yours`, icon: "flag", tone: "good", t: 4 }; this.sound("victory"); },
+  play(sim) { this.sim = sim; sim.S.game ??= newId(); this.mode = "play"; this.dayKept = sim.day; saveAt = 30; this.quiet = false; Object.assign(this, { panel: null, select: null, hover: null, tool: null, notes: [], result: null, reply: null, follow: null, speed: 1, account: [], lensId: null, sure: null, tip: null, banner: null }); stage.open(sim); lens.open(sim); sim.drain(); const c = stage.cams.town; c.wantZoom = innerWidth < 700 ? 28 : 36; c.look(0, 0, true); sound.unlock(); this.refresh(); },
+  toTitle() { this.leave(); this.mode = "title"; this.quiet = true; this.titleState = { step: "menu" }; this.panel = null; this.tool = null; this.speed = 1; openDemo(); this.refresh(); },
+  // ---------------------------------------------------------------- pictures, made a few at a time
+  picture(kind, id, o = {}) {
+    const key = `${kind}|${id}|${o.w}|${o.h}|${o.level ?? 1}|${kind === "building" ? (o.seed ?? 0) % 6 : o.seed ?? ""}|${o.gear?.weapon ?? ""}${o.gear?.armor ?? ""}|${o.face ? 1 : 0}`; let p = shots.get(key); if (p) { p.used = clock; return p.url; }
+    if (!waiting.has(key)) waiting.set(key, () => (kind === "island" ? islandPicture(reg.get("towns", id), o.w, o.h) : stage.picture(kind, id, { seed: hashOf(id), ...o }))); return BLANK;
+  },
+};
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+/** What the map shows right now, small. It must be read in the same breath as it is drawn: the browser wipes the canvas after each frame. */
+function grab() { const W = 160, H = 90, k = Math.max(W / canvas.width, H / canvas.height), w = W / k, hh = H / k, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(canvas, (canvas.width - w) / 2, (canvas.height - hh) / 2, w, hh, 0, 0, W, H); return c.toDataURL("image/jpeg", 0.75); }
+function snap() { const { fade, white } = stage; try { stage.fade = stage.white = 0; stage.frame(0, 1); return grab(); } catch { return null; } finally { stage.fade = fade; stage.white = white; } }
+const hashOf = (s) => [...s].reduce((q, c) => (q * 31 + c.charCodeAt(0)) >>> 0, 7) % 997;
+const shots = new Map(), waiting = new Map(); let clock = 0, seq = 0;
+function develop(ms) { const end = performance.now() + ms; let any = false; for (const [key, make] of waiting) { waiting.delete(key); try { shots.set(key, { url: make().toDataURL(), used: clock }); } catch (e) { console.error("picture", key, e); shots.set(key, { url: BLANK, used: clock }); } any = true; if (performance.now() > end) break; } if (shots.size > 420) for (const [k, p] of [...shots].sort((a, b) => a[1].used - b[1].used).slice(0, 120)) shots.delete(k); if (any) G.refresh(); }
+function note(n) { const same = G.notes.find((m) => m.text === n.text); if (same) { same.t = 6; return; } G.notes.push({ id: ++seq, t: 7, ...n }); const most = innerWidth < 760 ? 2 : 4; while (G.notes.length > most) G.notes.shift(); G.refresh(); }
+
+// ---------------------------------------------------------------- what the simulation tells us
+function hear(events) {
+  const S = G.sim.S, cam = stage.cam; stage.take(events); if (lens.zone !== "town") lens.take(events);
+  if (G.mode === "play" && stage.zone !== "town") for (const e of events) if (e.zone === stage.zone) { const l = tell(G, e); if (l) { G.account.push({ id: ++seq, ...l }); if (G.account.length > 30) G.account.shift(); } }
+  for (const e of events) switch (e.k) {
+    case "sfx": { if (G.mode !== "play" || e.zone !== stage.zone) break; const d = dist(e, cam), reach = cam.hw + 6; sound.play(e.id, clamp(1.15 - d / reach, 0, 1) * clamp(cam.zoom / 36, 0.45, 1), ((e.x - cam.x) * cam.right[0] + (e.z - cam.z) * cam.right[2]) / reach); break; }
+    case "log": if (G.mode !== "play") break; if (e.big) G.banner = { id: ++seq, text: e.text, icon: e.icon, tone: e.tone, t: 4.5 }; note({ text: e.text, tone: e.tone, icon: e.icon, at: e.at }); break;
+    case "raid": if (e.phase === "warn" && G.mode === "play") G.refresh(); break;
+    case "runEnd": if (G.mode === "play" && e.id === stage.zone && S.lastRun) { G.result = S.lastRun; G.panel = "result"; G.select = null; G.tool = null; if (e.how === "cleared") sound.play("victory"); G.refresh(); } break;
+    case "rank": case "goal": case "letter": case "placed": case "run": G.refresh(); break;
+  }
+}
+
+// ---------------------------------------------------------------- hands on the map
+const mouse = { x: 0, y: 0, on: false }, keys = new Set(), fingers = new Map(); let drag = null, pinch = null, wheel = 0;
+const art = (x, y) => renderer.toArt(stage.cam, x, y);
+const paveAt = (x, y) => { const t = G.tool; G.aim(x, y); const k = `${t.at.x},${t.at.z}`; if (t.last === k) return; t.last = k; const r = G.sim.pave(t.at.x + 0.5, t.at.z + 0.5, t.on); if (r.ok) sound.play("build", 0.4); else if (r.why && t.whyAt !== r.why) { t.whyAt = r.why; G.say(r.why, "bad"); } };
+function tap(x, y, button) {
+  if (G.mode !== "play") return; const p = art(x, y), t = G.tool;
+  if (button === 2) { if (t) return G.stopTool(); if (stage.zone !== "town") return; const g = stage.groundAt(p.x, p.y), r = G.sim.moveMayor(g.x, g.z); if (r.ok) { stage.fx.play("ui/target-lock", { x: g.x, y: 0.05, z: g.z }, { scale: 0.6 }); sound.play("click"); } else G.say(r.why, "bad"); return; }
+  if (t?.k === "build") { if (G.touch) { G.aim(x, y); G.refresh(); return; } G.aim(x, y); if (t.at.ok) G.placeAt(t.at); else { G.sound("no"); G.say(t.at.why, "bad"); } return; }
+  if (t?.k === "power") { G.aim(x, y); return G.cast(t.id, t.at.x, t.at.z); } if (t?.k === "road") return;
+  const hit = stage.pick(p.x, p.y); if (hit && !hit.x) { G.pick(hit); return; } if (G.touch && G.panel === "mayor" && stage.zone === "town") { const g = stage.groundAt(p.x, p.y); const r = G.sim.moveMayor(g.x, g.z); if (r.ok) stage.fx.play("ui/target-lock", { x: g.x, y: 0.05, z: g.z }, { scale: 0.6 }); return; } if (G.panel === "select" || G.panel === "result") G.close();
+}
+canvas.addEventListener("pointerdown", (e) => {
+  sound.unlock(); G.touch = e.pointerType !== "mouse"; document.activeElement?.blur?.(); try { canvas.setPointerCapture(e.pointerId); } catch { /* the pointer has gone */ } fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true;
+  if (fingers.size === 2) { const [a, b] = [...fingers.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; drag = null; return; }
+  drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, button: e.button, moved: false }; if (G.tool?.k === "road" && e.button === 0 && G.mode === "play") { drag.paving = true; G.tool.last = null; G.tool.whyAt = null; paveAt(e.clientX, e.clientY); }
+});
+canvas.addEventListener("pointermove", (e) => {
+  mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = e.pointerType === "mouse"; const f = fingers.get(e.pointerId); if (f) { f.x = e.clientX; f.y = e.clientY; }
+  if (pinch && fingers.size >= 2) { const [a, b] = [...fingers.values()], d = Math.hypot(a.x - b.x, a.y - b.y), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, k = renderer.dpr / renderer.scale; stage.cam.pan((x - pinch.x) * k, (y - pinch.y) * k); pinch.x = x; pinch.y = y; if (d / pinch.d > 1.28) { stage.cam.zoomBy(1, art(x, y)); pinch.d = d; } else if (d / pinch.d < 0.78) { stage.cam.zoomBy(-1, art(x, y)); pinch.d = d; } return; }
+  if (!drag) return; if (drag.paving) return paveAt(e.clientX, e.clientY); if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < (e.pointerType === "mouse" ? 5 : 10)) return; if (!drag.moved) { drag.moved = true; drag.x = e.clientX; drag.y = e.clientY; canvas.classList.add("drag"); }
+  const k = renderer.dpr / renderer.scale; stage.cam.pan((e.clientX - drag.x) * k, (e.clientY - drag.y) * k); drag.x = e.clientX; drag.y = e.clientY; G.follow = null;
+});
+const lift = (e, gone) => { fingers.delete(e.pointerId); canvas.classList.remove("drag"); if (pinch) { if (fingers.size < 2) pinch = null; drag = null; return; } const d = drag; drag = null; if (d && !d.moved && !d.paving && !gone) tap(e.clientX, e.clientY, d.button); };
+canvas.addEventListener("pointerup", (e) => lift(e, false)); canvas.addEventListener("pointercancel", (e) => lift(e, true)); canvas.addEventListener("pointerleave", () => { mouse.on = false; G.hover = null; G.tip = null; }); canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+canvas.addEventListener("wheel", (e) => { e.preventDefault(); wheel += e.deltaY * (e.deltaMode ? 30 : 1); if (Math.abs(wheel) >= 60) { stage.cam.zoomBy(wheel < 0 ? 1 : -1, art(e.clientX, e.clientY)); wheel = 0; } }, { passive: false });
+const PANELS = { b: "build", h: "heroes", j: "dungeons", t: "town", m: "mayor", l: "saves" };
+addEventListener("keydown", (e) => {
+  if (/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName) && document.activeElement.type !== "range" && document.activeElement.type !== "checkbox") { if (e.key === "Escape") document.activeElement.blur(); return; } if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (G.mode !== "play") return; keys.add(k); if (e.repeat) return; sound.unlock();
+  if (k === "escape") { if (G.tool) G.stopTool(); else if (G.panel) G.close(); else if (stage.zone !== "town") G.watch("town"); } else if (k === " " && document.activeElement?.tagName !== "BUTTON") { e.preventDefault(); G.setSpeed(G.speed ? 0 : G.lastSpeed); } else if (k === "q") stage.cam.turn(1); else if (k === "e") stage.cam.turn(-1); else if (k === "r") G.rotate(); else if (k === "+" || k === "=") stage.cam.zoomBy(1); else if (k === "-") stage.cam.zoomBy(-1); else if (k === "g" && stage.zone === "town") G.startRoad(); else if (k === "v") G.nextRun(); else if (k === "k") G.quickSave(); else if (PANELS[k]) G.toggle(PANELS[k]); else if (/^[1-9]$/.test(k)) { const p = reg.all("powers")[k - 1]; if (p) G.startPower(p.id); }
+});
+addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase())); addEventListener("blur", () => keys.clear());
+function steer(dt) { if (!keys.size) return; const x = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0), y = (keys.has("s") || keys.has("arrowdown") ? 1 : 0) - (keys.has("w") || keys.has("arrowup") ? 1 : 0); if (x || y) { G.follow = null; stage.cam.pan(-x * 340 * dt, -y * 260 * dt); } }
+
+// ---------------------------------------------------------------- the loop
+function resize(force = false) { if (force) renderer.outW = 0; if (renderer.resize(innerWidth, innerHeight, Math.min(3, devicePixelRatio || 1), G.settings.lines)) { canvas.style.width = `${innerWidth}px`; canvas.style.height = `${innerHeight}px`; G.dirty = true; } overlay.resize(renderer); }
+function openDemo() { let sim = null; if (G.keep) try { sim = Sim.load(reg, JSON.parse(G.keep.state)); } catch { sim = null; } G.sim = sim ?? demoTown(reg); stage.open(G.sim); G.sim.drain(); stage.cams.town.look(0, 0, true); stage.cams.town.zoom = stage.cams.town.wantZoom = innerWidth < 700 ? 28 : 36; }
+function mood() { const { sim } = G, S = sim.S, run = S.runs.find((r) => r.id === stage.zone); if (run) { const b = run.boss && S.actors.find((a) => a.zone === run.id && a.boss); sound.music(b ? `boss:${reg.get("bosses", b.def).music}` : "dungeon"); } else if (S.raid?.phase === "fight") sound.music("raid"); else sound.music(sim.hour < 5.5 || sim.hour > 20.5 ? "night" : "day"); }
+let last = 0, slowest = 0, uiAt = 0, saveAt = 30, lensAt = null, warned = false; const stats = (G.stats = { fps: 60, ui: 0 });
+function frame(now) {
+  const dt = clamp((now - last) / 1000, 0.001, 0.1); last = now; clock += dt; step(dt); const spare = 13 - (performance.now() - now); if (waiting.size) develop(Math.max(3, spare)); else stage.fx.warm(clamp(spare, 1, 6)); stats.fps += (1 / dt - stats.fps) * 0.05; slowest = Math.max(slowest, dt); requestAnimationFrame(frame);
+}
+export function step(dt) {
+  const { sim } = G; resize(); steer(dt); const alpha = sim.advance(dt * G.speed); hear(sim.drain()); if (!G.settings.shake) stage.cam.shake = lens.cam.shake = 0;
+  if (G.mode === "title") stage.cams.town.look(Math.sin(stage.t * 0.05) * 7, Math.cos(stage.t * 0.04) * 6); if (G.follow) { const a = sim.actor(G.follow); if (!a || a.zone !== "town") G.follow = null; else if (!a.inside) stage.cams.town.look(a.x, a.z); }
+  if (mouse.on && G.mode === "play" && !drag) { const p = art(mouse.x, mouse.y); if (G.tool) G.aim(mouse.x, mouse.y); else { const hit = stage.pick(p.x, p.y); G.hover = hit && !hit.x ? hit : null; } canvas.style.cursor = G.tool ? "crosshair" : G.hover ? "pointer" : ""; } if (!G.tool) G.tip = null;
+  const t = G.tool, scene = { pick: G.hover, select: G.select?.a || G.select?.b ? G.select : null }; if (t?.k === "build") { scene.grid = scene.claim = true; if (t.at) { scene.ghost = { def: t.def, x: t.at.x, z: t.at.z, rot: t.rot, ok: t.at.ok }; scene.tiles = t.at.tiles; } } else if (t?.k === "road") { scene.grid = scene.claim = true; if (t.at) scene.tiles = [{ x: t.at.x, z: t.at.z, ok: t.on }]; } else if (t?.k === "power" && t.at) scene.ring = { x: t.at.x, z: t.at.z, r: reg.get("powers", t.id).radius, color: "#ffe39a" };
+  const zone = stage.zone; stage.frame(dt, alpha, scene);
+  if (G.mode === "play") {
+    const due = (saveAt -= dt) <= 0, dawn = sim.day !== G.dayKept; if (due || dawn) G.pic = stage.fade > 0 ? G.pic : grab(); if (due) { saveAt = 30; if (!G.save() && !G.saves.account && !warned) { warned = true; G.say("This browser is not keeping your town. Copy it as text from Saved games before you leave.", "bad"); } }
+    if (dawn) { G.dayKept = sim.day; G.saves.checkpoint({ ...G.describe(false), id: `day-${sim.S.game}-${sim.day}`, name: "" }, sim.save()); }
+  }
+  const peeked = G.mode === "play" && stage.zone === "town" && lensAt ? G.lensRun() : null; if (peeked) lens.show(peeked, lensAt, dt, alpha, stage.fx.clock); else if (lens.zone !== "town") lens.watch("town"); overlay.draw(G); if (peeked) overlay.lens(lens, lensAt); if (stage.zone !== zone) G.refresh();
+  for (const n of G.notes) n.t -= dt; if (G.notes.some((n) => n.t <= 0)) { G.notes = G.notes.filter((n) => n.t > 0); G.refresh(); } if (G.banner && (G.banner.t -= dt) <= 0) { G.banner = null; G.refresh(); }
+  if (G.mode === "play") { mood(); sound.tick(sim.S.raid ? 1 : 0.3); } else sound.tick(0);
+  uiAt -= dt; if (G.dirty || uiAt <= 0) { G.dirty = false; uiAt = 0.22; const t0 = performance.now(); patch(ui, h("div", G.mode === "title" ? title(G) : hud(G)).kids); document.body.dataset.mode = G.mode === "title" ? "title" : stage.zone === "town" ? "town" : "run"; const hole = ui.querySelector(".lens"), r = hole?.getBoundingClientRect(); lensAt = r?.width ? { x: r.x + hole.clientLeft, y: r.y + hole.clientTop, w: hole.clientWidth, h: hole.clientHeight } : null; stats.ui = performance.now() - t0; }
+}
+document.addEventListener("visibilitychange", () => { sound.hidden(document.hidden); if (document.hidden) G.save(); last = performance.now(); }); addEventListener("pagehide", () => G.save());
+canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); G.save(); $("#sorry").hidden = false; $("#sorry b").textContent = "The picture was lost"; $("#sorry small").textContent = "The browser took the graphics card back. Your town is saved: reload the page to go on."; });
+
+/** A town saved before there was a list of saves: give it a name to be filed under. */
+function adopt(k) { try { const S = JSON.parse(k.state); S.game ??= newId(); Object.assign(k, { game: S.game, town: k.name, time: Math.round(S.time * 10), state: JSON.stringify(S) }); write(SAVE, k); } catch { G.keep = null; } }
+/** On claude.ai the saves are also kept in the player's own account. Elsewhere, or signed out, this does nothing. */
+async function joinAccount() { if (!window.claude?.use) return; G.looking = true; try { const [db, user] = await Promise.all([window.claude.use("db"), window.claude.use("user")]), id = db && user ? await user.id() : null; if (id) await G.saves.attach(db, id); } catch { /* play on with this browser's saves */ } G.looking = false; G.refresh(); }
+async function start(kept) {
+  installArt(); await loadFont(); document.documentElement.classList.toggle("plain", G.settings.plain); sound.apply(G.settings); G.keep = kept?.save ?? read(SAVE); if (G.keep && !G.keep.state) G.keep = null; if (G.keep && !G.keep.game) adopt(G.keep); G.saves.onChange = () => G.refresh(); joinAccount(); resize(true); openDemo(); if (kept?.playing && G.keep) G.resume(); $("#loading")?.remove(); last = performance.now(); window.township = Object.assign(G, { step, develop }); window.__sound = sound; window.__soundIds = SOUND_IDS; if (new URLSearchParams(location.search).has("still")) return; requestAnimationFrame(frame);
+}
+try { window.claude?.hot?.snapshot(() => { G.save(); return { save: G.keep ?? null, playing: G.mode === "play" }; }); } catch { /* not in an artifact */ }
+if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? null);

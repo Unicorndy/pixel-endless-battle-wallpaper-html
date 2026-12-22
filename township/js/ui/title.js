@@ -1,0 +1,15 @@
+// The title screen: continue, or found a new town.
+import { h } from "./dom.js";
+import * as P from "./panels.js";
+import { shelf, when, whereKept } from "./saves.js";
+
+export function title(G) {
+  const { reg } = G, saved = G.lastSaved(), any = G.saves.list().length > 0, T = G.titleState;
+  if (T.step === "menu") return [h("main.title", { key: "title" }, h("h1", h("span", "Endless"), h("span", "Township")), h("p.tag", "They fight the dungeons. You run the town."), h("div.choices", saved && P.btn(`Continue ${saved.name}`, () => G.resume(), { icon: "flag", tone: "gold big", key: "go", off: G.busy }), any && P.btn("Load a saved game", () => { T.step = "load"; T.why = null; G.sound("click"); G.refresh(); }, { icon: "save", tone: "big", key: "load" }), P.btn("Found a new town", () => { T.step = "new"; G.sound("click"); G.refresh(); }, { icon: "hammer", tone: saved ? "big" : "gold big", key: "new" }), P.btn(G.settings.sound ? "Sound is on" : "Sound is off", () => G.set("sound", !G.settings.sound), { icon: G.settings.sound ? "music" : "mask", tone: "quiet", key: "snd" })), saved && h("small", `${saved.rank}, day ${saved.day}. ${saved.at ? `Saved ${when(saved.at)[0].toLowerCase()}${when(saved.at).slice(1)}.` : ""}`), !saved && G.looking && h("small", "Looking for your saves…"), T.why && h("p.bad", { role: "alert" }, T.why))];
+  if (T.step === "load") return [h("main.title.new", { key: "load" }, h("section.panel.wide", h("div.head", h("h2", "Saved games"), h("button.x", { type: "button", "aria-label": "Back", onclick: () => { T.step = "menu"; G.sure = null; G.refresh(); } }, "×")), h("div.body.shelf-wide", T.why && h("p.bad", { role: "alert" }, T.why), shelf(G), h("p.dim", whereKept(G)))))];
+  const pickd = T.town ?? "fernvale", d = reg.get("towns", pickd);
+  return [h("main.title.new", { key: "new" }, h("section.panel.wide", h("div.head", h("h2", "Found a town"), h("button.x", { type: "button", "aria-label": "Back", onclick: () => { T.step = "menu"; G.refresh(); } }, "×")), h("div.body",
+    h("div.towns", reg.all("towns").map((t) => h("button.card.town", { key: t.id, type: "button", class: t.id === pickd ? "on" : "", "aria-pressed": String(t.id === pickd), onclick: () => { T.town = t.id; if (!T.named) T.name = t.name; G.sound("click"); G.refresh(); } }, h("img.pic", { src: G.picture("island", t.id, { w: 120, h: 84 }), alt: "", width: 240, height: 168 }), h("strong", t.name), h("small", t.text)))),
+    h("div.names", h("label", h("small", "Name the town"), h("input", { type: "text", maxlength: "18", value: T.name ?? d.name, oninput: (e) => { T.name = e.target.value; T.named = true; } })), h("label", h("small", "And its mayor"), h("input", { type: "text", maxlength: "18", value: T.mayor ?? "", placeholder: "Your name", oninput: (e) => { T.mayor = e.target.value; } }))),
+    saved && h("p.dim", `${saved.name} stays in your saved games.`), h("div.acts", P.btn("Begin", () => G.begin(pickd, (T.name ?? "").trim() || d.name, (T.mayor ?? "").trim() || "Alder"), { icon: "flag", tone: "gold big" })))))];
+}

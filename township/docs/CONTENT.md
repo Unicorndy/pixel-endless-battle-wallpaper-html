@@ -1,0 +1,164 @@
+# Adding things to the game
+
+Everything in the game is a plain object in a **pack**. You never touch the engine to add a monster, a boss, a shop, a villager, an
+adventurer class, an item, a dungeon or a town.
+
+**The quickest way:** copy what you need from `js/packs/example/index.js`. It has one of nearly everything and the tests keep it working.
+
+## Three steps
+
+1. Write a pack, for example `js/packs/harbour/index.js`:
+   ```js
+   export const harbour = {
+     id: "harbour", name: "The harbour",
+     mobs: { crab: { name: "Rock crab", rig: "spider", look: { body: "#d9653f", size: 0.8 }, hp: 40, atk: 8, def: 5, speed: 1.4, xp: 10, gold: 9, basic: "splat", text: "Sideways is a direction." } },
+   };
+   ```
+2. Add it to the list in `js/packs/index.js`: `export const PACKS = [base, harbour];`
+3. Check and build:
+   ```
+   node --test township/tests/content.test.js     # says in words what is misspelt or missing
+   node township/tools/build.mjs
+   ```
+
+A later pack may replace something from an earlier one by using the same id. Old saves keep working when content is added or removed.
+
+To see the example pack in the game without changing anything: `node township/tools/build.mjs --example /tmp/example.html`.
+
+## A monster: `mobs`
+
+| Field | Meaning |
+|---|---|
+| `rig` | the body: `biped blob quad flyer spider ghost golem tree eye serpent dragon` |
+| `look` | colours and options for that body (below); `size` 1 is a person |
+| `hp atk def` | at level 1. The dungeon's level scales them |
+| `speed` | tiles a second. `keep`: how far a ranged fighter stays away. `fly`: height off the ground |
+| `basic` | the ability used when nothing else is ready |
+| `abilities` | other abilities by id |
+| `xp gold` | for one kill at level 1 |
+
+It appears once a dungeon lists it: `mobs: [{ id: "crab", w: 4, from: 2 }]` (`w` how common, `from` first floor).
+
+**Looks.** Only `body` matters for most bodies; other colours are worked out if you leave them out.
+- `biped`: `cloth trim skin hair hat weapon offhand beard ears cape robe apron armor`. A colour may be a list, and each person gets one.
+  - Hats: `none bun cap straw helm hood wizard mitre horns feather wide wings top crown`
+  - Weapons: `sword dagger axe club mace hammer pick hoe staff cane spear scythe bow gun lute fists claws`
+- Others: `body dark belly legs mark wing horn fin core eye glow` as the body has them. See the base pack for examples of each.
+
+## A boss: `bosses`
+
+As a monster, plus `title`, `enrage` (below this share of health it speeds up) and `music` (`regent frost plague serpent moth`; left out: the usual
+boss music). List it in a dungeon's `bosses`. With several, they take turns each time the dungeon is cleared. Give it `hp` of about 800 to 1,400
+and `atk` 17 to 26, then run `node township/tools/duel.mjs <dungeon>` to see how long the fight lasts and who wins.
+
+## An ability: `abilities`
+
+```js
+bubble: { name: "Bubble burst", kind: "area", range: 3, radius: 1.4, cd: 8, windup: 0.6, power: 1.2,
+          status: { id: "slow", t: 3, p: 0.7 }, pri: 3, fx: { area: "nature/acid-splash" }, sfx: "bite" }
+```
+- `kind`: `melee shot area chain heal buff dash drain summon` (what each does is at the top of `js/packs/base/combat.js`)
+- `power` multiplies the fighter's attack. `cd` and `windup` are seconds. Higher `pri` is tried first.
+- `when`: `{ hpBelow, allyBelow, foes }` limits when it is used.
+- `fx`: pixelfx effects from the repository's `docs/CATALOG.md`: `cast` on the caster, `travel` with the projectile, `hit` on each target, `area` once on the spot. An id, or `{ id, scale, y }`.
+- `sfx`: `slash thud clang bow gun fire ice zap holy dark boom roar bite heal`
+- `status`: `burn poison bleed frozen slow stun curse rage haste ward regen heroic`, for `t` seconds with chance `p`. New ones go in `statuses`.
+
+## An adventurer class: `classes`
+
+As a monster (always a `biped`), plus `role` (`front` or `back`), `rank` (the town rank that attracts them: 0 camp to 5 capital), `w` (how
+common), `icon`, and abilities that unlock by level: `[{ id: "ambush", lvl: 2 }]`. `traits` are the quirks individual adventurers have.
+
+## A villager: `villagers`
+
+`{ name, look, lines: ["Fresh today."] }`. `{town}` in a line becomes the town's name. A building with `villager: "fishmonger"` dresses its
+staff that way. Give a villager `w` and some newcomers without a job will look like that too.
+
+## A shop or any other building: `buildings`
+
+```js
+fishmonger: {
+  name: "Fishmonger", icon: "fish", category: "trade", size: [3, 2], cost: { gold: 130, timber: 12 }, rank: 0,
+  workers: 1, villager: "fishmonger", craft: 14,
+  services: [{ type: "shop", sells: ["boots", "potion"], time: 3, slots: 2 }],
+  text: "Boots, soup and pearls.",
+  kit: { walls: "plank", wall: "#9cc4cf", roof: "gable", roofColor: "#2d5fa8", h: 1.3, sign: "fish", props: ["awning:#4aa3e8", "barrels"] },
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `category` | the tab in the Build panel: `homes trade adventure works beauty`, or your own in `categories` |
+| `size` | tiles, `[wide, deep]`; the door is in the middle of the front |
+| `workers` | villagers needed. None there: it is shut |
+| `craft` | seconds to make one item of tier 1 |
+| `homes`, `beds` | room for villagers and for adventurers |
+| `produce` | goods a day, `{ food: 20 }` |
+| `beauty`, `max`, `unique`, `open` | how pretty; how many; only one; people walk on it (a farm, a market) |
+| `tower`, `guards` | an ability it fires at raiders; guards it posts |
+
+**Services**, and an example of each: `shop` (weaponsmith), `rest` (inn), `heal` (temple), `fun` (tavern), `train` (training yard), `guild`
+(bigger parties, bounties), `revive` (temple), `trade` (market).
+
+**A shop sells every item of the slots it names**, whichever pack the item is from.
+
+**The look needs no modelling.** `kit`:
+- `walls`: `timber plank stone brick marble`. `roof`: `gable hip cone dome flat`. `h`: wall height. `sign`: an icon, carved in 3D
+- `props`: `chimney dormer awning lanterns barrels crates bench tables flowers woodpile forge anvil dummy pots steps banners board columns crystal`; some take a colour, `"awning:#e2474b"`
+- `base`, instead of a house: `hall temple tower watch farm market training lumber quarry herbs well lamp flowers oak bench fountain statue obelisk`
+- `parts` and `marks`: your own shapes, as in `models` below
+
+## An item: `items`
+
+`{ name, slot, tier, price, cost: { ore: 4 }, icon, color }` and what it does: `atk def hp crit` for gear, `heal` (0 to 1) for potions.
+- Slots so far: `weapon armor charm potion`. **A new word makes a new slot**; adventurers wear one item in each. A shop must sell it.
+- Tiers go from 1 to 6. A shop of level n sells tiers up to 2n, so give each slot something at tier 1 or 2.
+- New materials go in `resources`: `{ name, icon, start, color }`. They need a source: a building's `produce` or a dungeon's `loot`.
+
+## A dungeon: `dungeons`
+
+```js
+seacave: {
+  name: "The Drowned Stair", levels: [3, 9], floors: 4, rooms: 2, theme: "tide", entrance: "seacave_mouth", icon: "fish",
+  chart: { rank: 1, gold: 200 }, mobs: [{ id: "crab", w: 4 }], bosses: ["oldclaw"], loot: { ore: 2, pearls: 2 }, pace: 14,
+  at: { fernvale: { angle: 92, r: 22.5 } }, text: "Two hundred steps.",
+}
+```
+- `levels`: monsters on the first and last floor. `chart`: what opening it takes (left out: open from the start; also `bosses: 3`). `pace`: threat a day
+- `at`: where it lies in existing towns. 0 degrees is lower right, 90 lower left. Keep `r` at 22 or more and 30 degrees or so from the others and from the gate (52)
+- `theme`: a room style from `themes`, or your own: colours, torch light, and `props` scattered along the walls (names of `models`)
+- `entrance`: a model
+
+## A town: `towns`
+
+An island grown from a `seed`: `palette`, `hills`, `forest`, a `river` or `lake`, the `sites` of its dungeons, `gold` to start with and
+`difficulty`. Copy `saltmere` from the example pack and change the numbers. Rivers bend around the middle by themselves. The tests
+check that there is room to build and a way to every dungeon. It appears on the new-game screen.
+
+## Models and icons
+
+- `icons`: 12 rows of 12 letters; the letters are colours, listed in `js/packs/base/icons.js`.
+- `models`: `{ parts: [{ p, at: [x, y, z], size: [w, h, d], c: "#colour", m: material }], marks: [...] }`. `at` is the middle of the part's base.
+  - Shapes: `box gable hip cone cyl ball wedge dome`
+  - Materials: `plain planks brick stone shingle thatch leaf rock window cloth metal glow tile bark water flower plaster lava dirt bone`
+  - Marks: `{ kind: "light", at, color, r, k }`, `{ kind: "smoke", at }`
+
+## The rest
+
+- `events` (letters): `{ title, text, icon, w, when: { rank, day, gold, built }, choices: [{ label, need, effects, then }] }`. Effects: `gold`, any resource, `renown mood influence threat`, `hero: { cls, levels }`.
+- `objectives` (goals, in order): `{ id, text, check, reward }`. Checks: `built stat rank boss bossIn charted beauty heroLevel all`.
+- `perks`: `bonus` keys are `shop taxMood craft build produce beauty atk hp xp`.
+- `powers`: effects `damage heal status mood festival`; `who: "friends" | "foes"`.
+- `ranks`: `claim` (radius of the town's land), `visitors`, `need`.
+
+## Something no field can do
+
+New *behaviour* (a new kind of ability, service or check) is a small addition to the engine:
+
+| New | Where |
+|---|---|
+| kind of ability | `land()` in `js/sim/combat.js` |
+| service in a building | `choose()` and `finishVisit()` in `js/sim/people.js` |
+| goal check, letter effect, power effect | `js/sim/progress.js` |
+| body | a function in `RIGS`, `js/render/rigs.js` |
+| kind of content | `KINDS` in `js/core/registry.js` |
