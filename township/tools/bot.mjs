@@ -5,7 +5,7 @@ import { loadContent } from "../js/packs/index.js";
 import { Sim, DAY } from "../js/sim/sim.js";
 import { canUpgrade } from "../js/sim/town.js";
 
-const PLAN = ["cottage", "inn", "weaponsmith", "cottage", "apothecary", "farm", "lumber", "quarry", "cottage", "armorer", "guild", "garden", "cottage", "watchtower", "cottage", "tavern", "temple", "market", "farm", "cottage", "inn", "cottage", "flowers", "lamp", "fountain", "cottage", "watchtower", "enchanter", "training", "cottage", "farm", "quarry", "inn", "cottage", "statue", "cottage", "lumber", "cottage", "library", "cottage", "inn", "farm", "cottage", "garden", "cottage", "watchtower", "obelisk", "cottage", "cottage", "inn", "farm", "cottage"];
+const PLAN = ["cottage", "inn", "weaponsmith", "cottage", "apothecary", "farm", "lumber", "quarry", "cottage", "armorer", "guild", "garden", "cottage", "watchtower", "cottage", "tavern", "temple", "market", "farm", "cottage", "inn", "cottage", "flowers", "lamp", "fountain", "cottage", "watchtower", "enchanter", "museum", "arena", "training", "cottage", "farm", "quarry", "inn", "cottage", "statue", "cottage", "lumber", "cottage", "library", "cottage", "inn", "farm", "cottage", "garden", "cottage", "watchtower", "obelisk", "cottage", "cottage", "inn", "farm", "cottage"];
 export function playOneStep(sim, memo) {
   const S = sim.S; if (S.letters.open) { const e = sim.reg.get("events", S.letters.open), i = e.choices.findIndex((c) => !c.need || sim.canAfford(c.need)); sim.answer(Math.max(0, i)); }
   if (sim.rankNeeds()?.ok) sim.rankUp(); for (const p of sim.reg.all("perks")) if (S.mayor.points > 0) sim.spendPerk(p.id);

@@ -45,9 +45,13 @@ export const example = {
     seacave: {
       name: "The Drowned Stair", levels: [3, 9], floors: 4, rooms: 2, theme: "tide", entrance: "seacave_mouth", icon: "fish", chart: { rank: 1, gold: 200 },
       mobs: [{ id: "crab", w: 4 }, { id: "slime", w: 2 }], bosses: ["oldclaw"], loot: { ore: 2, pearls: 2 }, pace: 14, text: "Two hundred steps. The last sixty are under water.",
-      at: { fernvale: { angle: 92, r: 22.5 }, sunmere: { angle: 92, r: 22.5 }, highfrost: { angle: 92, r: 22.5 } }, // where it lies in towns made by other packs
+      at: { fernvale: { angle: 356, r: 23 }, sunmere: { angle: 356, r: 23 }, highfrost: { angle: 356, r: 23 } }, // where it lies in towns made by other packs
     },
   },
+
+  // ---- a side room that only the stair has, and a kind of champion that can be any monster, the base game's too
+  rooms: { rockpool: { name: "Rock pool", icon: "fish", w: 2, dungeons: ["seacave"], things: [{ m: "barrel", x: 3, z: 0, s: 1.4 }], at: [2, 0], stay: 1.2, outcomes: [{ w: 3, res: { pearls: 4 }, cheer: 1, fx: "water/ripples", sfx: "coin", tone: "good", text: "{hero} went paddling and came back with pearls" }, { w: 1, foe: { id: "crab", n: 2 }, fx: "water/splash", sfx: "bite", tone: "bad", text: "{hero} went paddling. Something had them by the toe" }] } },
+  champions: { barnacled: { name: "Barnacled", text: "So crusted over that half of every blow comes back.", w: 1, color: "#8fb8c9", tint: 0.4, size: 1.2, mul: { hp: 2, def: 1.8, speed: 0.85 }, gifts: [{ on: "struck", thorns: 0.4 }] } },
 
   // ---- people
   classes: {
@@ -61,6 +65,7 @@ export const example = {
   items: {
     sea_boots: { name: "Sea boots", slot: "boots", tier: 1, price: 60, def: 2, hp: 14, cost: { pearls: 1 }, icon: "fish", color: "#4aa3e8" },
     tide_boots: { name: "Tide boots", slot: "boots", tier: 3, price: 210, def: 6, hp: 40, atk: 3, cost: { pearls: 3 }, icon: "fish", color: "#4fd1a5" },
+    old_claws_ring: { name: "Old Claw's Ring", slot: "charm", tier: 3, price: 900, relic: true, glow: true, boss: "oldclaw", atk: 6, def: 5, gifts: [{ on: "low", below: 0.35, cd: 30, status: { id: "ward", t: 5 } }], does: "Wards its owner when they are badly hurt.", text: "Too big for any finger that was ever on a hand.", icon: "fish", color: "#d9653f" }, // a relic: found, never sold
     chowder: { name: "Hot chowder", slot: "potion", tier: 2, price: 20, heal: 0.5, cost: { food: 2 }, icon: "mug", color: "#ffe88a" },
   },
   buildings: {

@@ -107,6 +107,12 @@ export const icons = {
   crown: icon(`
     ............ .k...kk...k. kyk.kyyk.kyk kyykkyykkyyk kywyyyyyyyok kyyyyywyyyok
     kyyyyyyyyyok kyryyyryybok kyyyyyyyyyok kooooooooook .kkkkkkkkkk. ............`),
+  move: icon(`
+    .....kk..... ....kyyk.... ...kyyyyk... .k..kyyk..k. kykkkyykkkyk kyyyyyyyyyyk
+    kyyyyyyyyyyk kykkkyykkkyk .k..kyyk..k. ...kyyyyk... ....kyyk.... .....kk.....`),
+  boots: icon(`
+    ............ .kkkk..kkkk. .kmmk..kmmk. .kmmk..kmmk. .kmck..kmck. .kmck..kmck.
+    .kmmkk.kmmkk .kmmmkkkmmmk .kmmmmkkmmmm .kccckkkcccc .kkkkk.kkkkk ............`),
   flag: icon(`
     .kk......... .kmkkkk..... .kmrrrrkkk.. .kmrwrrrrrk. .kmrrwrrrdk. .kmrrrrrdk..
     .kmrrrrrrdk. .kmkkkdddk.. .kmk..kkk... .kmk........ .kmk........ .kkk........`),
@@ -182,6 +188,33 @@ export const icons = {
   quest: icon(`
     ............ ....kkkk.... ....kyyk.... ....kyyk.... ....kyyk.... ....kyyk....
     ....kyok.... .....kk..... ....kkkk.... ....kyok.... ....kkkk.... ............`),
+  chest: icon(`
+    ............ ..kkkkkkkk.. .kmmmmmmmmk. kmomommomomk kmommmmmmomk kkkkkyykkkkk
+    kyyyykkyyyyk kkkkkyykkkkk kmommmmmmomk kmommmmmmomk kccccccccck. .kkkkkkkkk..`),
+  spikes: icon(`
+    ............ ..k....k.... .kwk..kwk... .ksk..ksk..k .ksk..kskkwk kwsgkkwsgksk
+    kssgkkssgksk kssgkkssgssk kkkkkkkkkkkk kgsgggsgggsk kggggggggggk kkkkkkkkkkkk`),
+  shrine: icon(`
+    .....kk..... ....kyyk.... ...kyywyk... ...kyyyok... ....kook.... ..kkkkkkkk..
+    ..ksssssgk.. ...kssgk.... ...kssgk.... ...kssgk.... ..ksssssgk.. .kkkkkkkkkk.`),
+  trophy: icon(`
+    ............ ..kkkkkkkk.. .kkywyyyokk. kykywyyyokyk kykywyyyokyk .kkkyyyokkk.
+    ...kyyyok... ....kyok.... ....kyok.... ...kyyyok... ..kmmmmmmk.. ..kkkkkkkk..`),
+  museum: icon(`
+    .....kk..... ...kkwwkk... .kkwwwwwwkk. kwwwwyywwwwk kkkkkkkkkkkk .kwkkwskkwk.
+    .kwkkwskkwk. .kwkkwskkwk. .kwkkwskkwk. kkkkkkkkkkkk kwssssssssgk kkkkkkkkkkkk`),
+  arena: icon(`
+    kkk......kkk kwsk....kswk kwssk..kssgk .kwsskkssgk. ..kwssssgk.. ...kwssgk...
+    ...kssssk... .kkssggsskk. kykskkkkskyk .kyyk..kyyk. kmkyk..kykmk kkk.k..k.kkk`),
+  wave: icon(`
+    ............ .....kkkk... ...kkbbbbk.. ..kbbwwkbbk. .kbbwkk.kbbk .kbbk...kkk.
+    kbbbk....... kbbbbkkkkkkk knbbbbbbwbwk knnbbbbbbbbk .knnnnnnnnk. ..kkkkkkkk..`),
+  paw: icon(`
+    ............ ...kk..kk... ..kmmkkmmk.. ..kmmkkmmk.. .kkkkkkkkkk. kmmkmmmmkmmk
+    kmmkmmmmkmmk .kkmmmmmmkk. ..kmmmmmmk.. ..kmmccmmk.. ...kkkkkk... ............`),
+  key: icon(`
+    ............ ...kkkk..... ..kyyyyk.... .kyykkyyk... .kyk..kyk... .kyykkyyk...
+    ..kyyyykk... ...kkkkyyk.. .....kkyyyk. ......kyokyk .......kkkk. ............`),
 };
 
 // Every icon known, from any pack: loadContent() adds the rest. Models, map labels and buttons all look here.

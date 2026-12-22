@@ -23,7 +23,7 @@ export class Talk {
 
   words(info) {
     const { sim, reg } = this.G, S = sim.S, q = sim.rankNeeds(), D = info.d && reg.find("dungeons", info.d), B = (info.boss ?? (info.d && bossOf(sim, info.d))) || null, b = B && reg.find("bosses", B);
-    return { mayor: S.mayor.name, town: S.name, dungeon: D?.name ?? "the dungeon", boss: b?.name ?? "", title: b?.title?.toLowerCase() ?? "", hero: info.hero ?? "", rank: (info.ready ? q?.next.name : sim.rank.name)?.toLowerCase() ?? "", n: info.n ?? "" };
+    return { mayor: S.mayor.name, town: S.name, dungeon: D?.name ?? "the dungeon", boss: b?.name ?? "", title: b?.title?.toLowerCase() ?? "", hero: info.hero ?? "", item: info.item ?? "", champ: info.champ ?? "", foe: info.foe ?? "", rank: (info.ready ? q?.next.name : sim.rank.name)?.toLowerCase() ?? "", n: info.n ?? "" };
   }
   /** Something has happened. If there is a scene for it, it is told, or waits its turn. Returns the scene's id, or null. */
   tell(on, info = {}) {

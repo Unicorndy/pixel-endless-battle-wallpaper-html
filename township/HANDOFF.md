@@ -22,12 +22,18 @@ key needs a touch way too**: add both, and a line in that check (`byTouch` in `t
 
 Fifth request, same day: raids never came in play, the music was not exciting, and characters drawn with Codex should pop up to explain quests, raids, goals and
 missions. Done: raids keep a calendar (`raidClock` in `js/sim/delve.js`), six new pieces (`js/audio/music.js`), six characters (`js/packs/base/story.js`, `js/talk.js`,
-`art/README.md`). In the same talk a **"Deeper Dungeons"** update was proposed and has *not* been started or confirmed: room types (treasure, traps, shrines, rescue, merchant),
-champion monsters, rare named loot, a Sunken Temple with a Kraken, five monsters, four adventurers (Paladin, Druid, Beastmaster, Engineer), an arena and a museum, boss entrances,
-heavier hits. After that perhaps sieges, wonders and an Endless Rift.
+`art/README.md`).
 
 Sixth request, same day: the characters should follow the style of a sample picture (painted anime, glossy hair, gold filigree, crystals, dappled light). Done: all six redrawn, Liora now an elf.
 Only the painting style was taken: they stay fully dressed. Words used: `art/README.md`.
+
+Seventh request, same day: commit and push the above (done), then start on **"Deeper Dungeons"**. Done, all of it: side rooms (`js/packs/base/rooms.js`), champions, 21 relics
+(`js/packs/base/relics.js`), the Sunken Temple and its Kraken, five monsters, four adventurers (Paladin, Druid, Beastmaster, Engineer), arena and museum, a party's question to the mayor,
+boss entrances, heavier hits, slow motion, glow. *Not* asked for or approved yet, only offered: a quest board, sieges, wonders, an Endless Rift, a Clockwork Tower.
+
+Eighth request, same day: sending the mayor somewhere meant opening the mayor's panel, which then covered the map; find a better way. And buildings should be movable. Done:
+the mayor's face stays on the map (key F) and opens no panel; a press on open ground walks at any time; on small screens the other boxes step aside while a spot is chosen.
+Buildings move from their own panel, or many at once with "Rearrange the town" (key X). `check.mjs hand handphone handside handtablet` does all of it with real presses and drags.
 
 ## Decisions
 
@@ -43,6 +49,11 @@ Only the painting style was taken: they stay fully dressed. Words used: `art/REA
 | Raids follow a calendar; threat only sets their size, their origin and how early they come | with threat alone, busy parties kept it low for ever: test towns saw 1 to 3 raids an hour, the first after 7 to 46 minutes. Now the first is on day 4, then one about every 3 days |
 | What people say is content (`speakers`, `scenes`, and `who`/`say` on goals); who speaks when is `js/talk.js`, with no page in it | lines can be added like monsters, and are tested without a browser |
 | Portraits are smooth paintings, three pixels to a unit, embedded (1.2 MB; the built file is 3.1 MB) | the user asked for the painted anime style after seeing pixel art portraits. The town stays pixel art. The game is still one file that fetches nothing |
+| Side rooms, champions and relics are content packs too; one champion entry is a new version of every monster | the most variety for the least to write, and it can be added to like the rest |
+| A party asks the mayor only while the page is listening (`sim.listening`) and decides for itself after a while | the game never stalls on a question, and towns played with no screen behave the same |
+| A tournament bout is a real fight in a zone laid over the arena in town | no second set of rules, and it is seen where it happens |
+| Moving a building is free and instant, the town hall included | the user wants to rearrange freely; a price would punish tidying up. Refused only during the fighting of a raid, and for an arena during its tournament |
+| A plain press on open ground walks the mayor; a press on a building still opens it, unless the mayor's button is on | walking needs no button at all where there is ground, and the button makes the whole map a target |
 | The fight window is a second small `Stage` drawn by the same renderer | no second WebGL context; it costs about 7% of a frame |
 
 ## State (updated 2026-12-22): playable and complete; built and tested
@@ -64,7 +75,7 @@ saves there stop reaching the account.
 | `docs/CONTENT.md` | adding mobs, bosses, shops, villagers, adventurers, items, dungeons, towns |
 | `docs/DESIGN.md` | how the code is laid out, balance numbers |
 
-In the base game: 26 monsters, 9 bosses, 11 classes, 13 villagers, 26 buildings, 19 items, 6 dungeons, 3 towns, 6 ranks, 10 letters, 25 goals, 6 characters with 3 moods each and 38 scenes.
+In the base game: 33 monsters, 6 kinds of champion, 10 bosses, 15 classes, 13 villagers, 28 buildings, 19 goods, 21 relics, 7 dungeons, 6 kinds of side room, 3 towns, 6 ranks, 13 letters, 33 goals, 6 characters with 3 moods each and 54 scenes.
 
 ## Commands (from the repository root)
 
@@ -72,7 +83,8 @@ In the base game: 26 monsters, 9 bosses, 11 classes, 13 villagers, 26 buildings,
 |---|---|
 | `node township/tools/build.mjs` | writes the built file. **Run after every change** |
 | `node --test township/tests/` | content, rules, saves, what people say, music, long games, build |
-| `node township/tools/check.mjs [mouse dungeon touch shelf scroll swipe fingers sideways tablet talk talkphone talkside talktablet saves]` | plays the built page with real clicks and taps |
+| `node township/tools/check.mjs [mouse dungeon touch shelf scroll swipe fingers sideways tablet talk talkphone talkside talktablet deeper deeperphone deeperside deepertablet impact hand handphone handside handtablet saves]` | plays the built page with real clicks and taps |
+| `node township/tools/moments.mjs <dir> [name ...]` | writes saves in the middle of something: a side room, champions, a boss's entrance, a question, a tournament |
 | `python3 township/tools/portraits.py` | turns `art/sheets` into the portraits the game embeds (needs Pillow; about 20 s) |
 | `node township/tools/duel.mjs [dungeon ...]` | how long fights last, who wins |
 | `node township/tools/bot.mjs 60 fernvale 5` | plays an hour with no screen, prints how the town fared |
@@ -100,7 +112,13 @@ In the base game: 26 monsters, 9 bosses, 11 classes, 13 villagers, 26 buildings,
 - Browsers merge quick finger movements into one event, and Chrome drops a tap within about 0.1 s of a swipe. The first movement of a drag must
   count, and checks must pause like a person.
 - Moving an element in the page resets its scrolling. `patch()` in `js/ui/dom.js` takes out what has gone first, so that an open panel stays put.
-- A class name is shared by the whole page: a new `.tag` once moved the title's `p.tag`. Scope new styles to their panel.
+- A class name is shared by the whole page: a new `.tag` once moved the title's `p.tag`, and the speech box's `.who` threw every name in the fight view into the bottom left corner
+  (in the version pushed as `8b92fbc`). Scope new styles to their panel; `check.mjs deeper` now looks at the names.
+- At most two `check.mjs` commands at a time. With ten browsers open one page got no graphics ("Program:" and an empty message), which is the machine, not the game.
+- A portrait forgets what it is not told: champions looked ordinary in the codex until `champ` was passed through `picture()` in `stage.js`.
+
+- On a slow page the timer for a hold can run before the finger's lift is heard, so a quick tap was taken for a hold. `lift` in `app.js` now compares the events' own times with `HOLD`.
+- `check.mjs` must let the view come to rest (`settle`) before it picks a spot to press, and choose one with nothing over it.
 
 ## Known limits and ideas
 
@@ -108,6 +126,6 @@ In the base game: 26 monsters, 9 bosses, 11 classes, 13 villagers, 26 buildings,
 - Frame rate on a real graphics card has not been measured, only software drawing.
 - Names that show when a mouse rests on an icon have no touch version.
 - Not tried in Safari or Firefox, or on a real phone (phone layouts were checked in Chromium at phone sizes).
-- Gold piles up late (about 100,000 after 80 minutes): something grand to spend it on would help.
+- Gold piled up late before the arena and museum (about 100,000 after 80 minutes); not measured again since. Wonders would be something grand to spend it on.
 - The forge and rift bosses are beyond what a bot reaches in 80 minutes. They are covered by `duel.mjs`, not by long play.
-- Ideas: weddings and families, trade routes between towns, hero quests, a museum for boss trophies.
+- Ideas: weddings and families, trade routes between towns, hero quests.

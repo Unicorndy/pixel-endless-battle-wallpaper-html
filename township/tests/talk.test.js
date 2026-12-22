@@ -6,7 +6,7 @@ import { PIECES, scoreFor } from "../js/audio/music.js";
 import { SOUND_IDS } from "../js/audio/sound.js";
 import { fresh, full, reg, run } from "./helpers.js";
 
-const DOES = ["goal", "goals", "panel", "build", "road", "raid", "watch", "sound"], stage = (over = {}) => { const did = [], G = { reg, sim: fresh(), settings: { guide: "all", sound: true }, touch: false, refresh() {}, act: (a) => did.push(a), did, ...over }; G.sim.S.heard = {}; G.talk = new Talk(G, { rand: () => 0 }); return G; };
+const DOES = ["goal", "goals", "panel", "build", "road", "walk", "move", "raid", "cup", "cup", "watch", "sound"], stage = (over = {}) => { const did = [], G = { reg, sim: fresh(), settings: { guide: "all", sound: true }, touch: false, refresh() {}, act: (a) => did.push(a), did, ...over }; G.sim.S.heard = {}; G.talk = new Talk(G, { rand: () => 0 }); return G; };
 const read = (G) => { const out = []; for (let i = 0; i < 4000 && (G.talk.now || G.talk.queue.length); i++) { G.talk.step(0.1); if (G.talk.now && G.talk.done) { out.push(`${G.talk.line.who}: ${G.talk.line.text}`); G.talk.tap(); } } return out; };
 
 test("everyone has a face in every mood, a voice, and something to say", () => {
@@ -14,8 +14,8 @@ test("everyone has a face in every mood, a voice, and something to say", () => {
 });
 test("every line has a speaker, fits the box, and its button does something real", () => {
   const all = [...full.all("scenes").flatMap((s) => linesOf(s).map((l) => [s.id, l])), ...full.all("objectives").filter((o) => o.say).map((o) => [o.id, { who: o.who, text: o.say }])]; assert.ok(all.length > 60);
-  for (const [id, l] of all) { assert.ok(full.has("speakers", l.who), `${id}: nobody called ${l.who}`); assert.ok(!l.mood || ["calm", "glad", "alarm"].includes(l.mood), id); for (const t of [l.text, l.touch].filter(Boolean)) { assert.ok(t.length <= 215, `${id}: ${t.length} letters is too long`); for (const [, w] of t.matchAll(/\{(\w+)\}/g)) assert.ok(["mayor", "town", "dungeon", "boss", "title", "hero", "rank", "n"].includes(w), `${id}: {${w}}`); }
-    const a = l.act; if (a) { assert.ok(DOES.includes(a.do), `${id}: ${a.do}`); if (a.do === "goal") assert.ok(full.has("objectives", a.id), id); if (a.do === "build") assert.ok(full.has("buildings", a.id), id); if (a.do === "panel") assert.ok(["build", "heroes", "dungeons", "town", "mayor", "saves", "letter"].includes(a.id), id); } }
+  for (const [id, l] of all) { assert.ok(full.has("speakers", l.who), `${id}: nobody called ${l.who}`); assert.ok(!l.mood || ["calm", "glad", "alarm"].includes(l.mood), id); for (const t of [l.text, l.touch].filter(Boolean)) { assert.ok(t.length <= 215, `${id}: ${t.length} letters is too long`); for (const [, w] of t.matchAll(/\{(\w+)\}/g)) assert.ok(["mayor", "town", "dungeon", "boss", "title", "hero", "rank", "n", "item", "champ", "foe"].includes(w), `${id}: {${w}}`); }
+    const a = l.act; if (a) { assert.ok(DOES.includes(a.do), `${id}: ${a.do}`); if (a.do === "goal") assert.ok(full.has("objectives", a.id), id); if (a.do === "build") assert.ok(full.has("buildings", a.id), id); if (a.do === "panel") assert.ok(["build", "heroes", "dungeons", "town", "mayor", "saves", "letter", "codex"].includes(a.id), id); } }
   for (const o of reg.all("objectives")) assert.ok(o.who && o.say, `nobody explains ${o.id}`);
 });
 test("a lesson is told once in a town, and a warning every time", () => {

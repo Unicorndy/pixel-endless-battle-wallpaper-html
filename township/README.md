@@ -1,6 +1,6 @@
 # Endless Township
 
-You are the mayor of a village on a floating island, with six dungeons around it. Adventurers come for the dungeons. They need beds,
+You are the mayor of a village on a floating island, with seven dungeons around it. Adventurers come for the dungeons. They need beds,
 swords and potions, and they pay tax on all of it. Build them a town worth coming back to and it grows into a city.
 
 **To play:** open `Endless Township.html` (in the folder above this one) in a browser. It is one file and needs no internet. It wants a
@@ -27,7 +27,15 @@ Press **L** (or the disk button, top right) for your saved games.
 - While a party is in a dungeon, a **small live picture** at the top right of the town shows their fight. Click it, or press **V**, to watch full size. V again goes to the next party, Esc back to town.
 - On a phone the picture starts folded away: press "Watch", or + to open it.
 - Full size you see what each of the party is doing, their damage, healing, kills and potions, the enemies' health, and the fight told line by line. Your powers work here too.
-- When a fight you watched ends, you see who did what.
+- When a fight you watched ends, you see who did what, and what they found on the way.
+
+## Down in the dungeons
+
+- **Side rooms.** Between fights a party may find a treasure room, a trapped passage, a forgotten shrine, a lost traveller in a cage, a pedlar, or a champion's den. Rogues, rangers, monks and engineers see the traps coming. A freed traveller comes home and may stay.
+- **Champions.** Any monster can turn up Burning, Giant, Vampiric, Splitting, Frostbound or Stormcalled: bigger, stronger, and worth four times as much.
+- **They ask you.** At the end of what they planned, when badly hurt, or at a boss's door, a party asks: push on, rest, or turn back? If you do not answer they decide for themselves. The menu can turn this off.
+- **Relics.** 21 named weapons, armours and charms with powers of their own, one of each. Whoever it suits best carries it and it shows on them. Build a **museum** to show the rest to paying visitors, and to lend them out yourself.
+- **The arena.** Every few days four adventurers fight for a cup in the middle of the town, and you sell the tickets. Set the price of a seat, or put up a purse to hold one at once. Nobody is hurt for good.
 
 ## How it works
 
@@ -67,8 +75,10 @@ By day the town plays "Coin and Clover" and "Hammer and Banner" in turn, and "Mo
 | Zoom | wheel, or + and - | pinch, or the - and + buttons |
 | Turn the view | Q and E | twist two fingers, or the round-arrow buttons |
 | Select | click | tap |
-| Walk the mayor | right-click the ground | press and hold the ground |
+| Walk the mayor | click the ground, or right-click anything | tap the ground, or hold anywhere |
+| Find the mayor and send them | F, or their face at the bottom right, then click the ground, a roof or a dungeon | their face, then tap the ground, a roof or a dungeon |
 | Build | B, pick a card, click; R turns it | Build, pick a card, tap a spot, Place; Turn turns it |
+| Move a building | "Move" on its panel, or X to rearrange many; drag it, or click a new spot; R turns it | "Move" on its panel, or Build, "Rearrange the town"; drag it, or tap a spot and Place |
 | Road | G, then drag | Roads, then drag one finger; two move the view |
 | Panels | H adventurers, J dungeons, T town, M mayor | the buttons at the bottom |
 | Watch a fight | V, or click the small picture; V again for the next party | "Watch", then "Next party" |
@@ -77,9 +87,11 @@ By day the town plays "Coin and Clover" and "Hammer and Banner" in turn, and "Mo
 | Pause | Space | the pause button |
 | Back out | Esc | "Stop", "Back to town", or the cross on a panel |
 
-Everything the keys do can be done by touch. The four view buttons appear on touch screens, bottom right (top right in a fight on a phone).
+Moving is free and takes no time. A building keeps its level, its goods and the people in it, and the town hall can move too. The new place must be one where it could be built. While raiders are fighting in the town nothing moves, nor does an arena during its tournament.
 
-Sound is off until you turn it on (top right). The menu also has plain lettering, screen shake and picture sharpness.
+Everything the keys do can be done by touch. The mayor's face is on the map on every device. The four view buttons appear on touch screens, bottom right (top right in a fight on a phone).
+
+Sound is off until you turn it on (top right). The menu also has plain lettering, glow, heavy hits (the shake, the stop and the slow motion) and picture sharpness.
 
 ## For whoever works on it
 
@@ -92,7 +104,7 @@ Sound is off until you turn it on (top right). The menu also has plain lettering
 ```
 node township/tools/build.mjs            # writes "Endless Township.html"
 node --test township/tests/              # content, rules, saves, what people say, music, long games, build (about 10 s)
-node township/tools/check.mjs            # plays the built page in a real browser (about two minutes)
+node township/tools/check.mjs            # plays the built page in a real browser (about four minutes; name parts to run fewer)
 ```
 
 Special effects are pixelfx (this repository). Its licence travels inside the built file. The characters were drawn with OpenAI's image generator through Codex: see [art/README.md](art/README.md).

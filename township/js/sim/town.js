@@ -3,6 +3,7 @@
 import { clamp, sum } from "../core/util.js";
 import { LAND, WATER } from "./map.js";
 import { assignJobs, moodHit } from "./people.js";
+import { gearTier } from "./relics.js";
 
 export const MAX_LEVEL = 3;
 /** What a level multiplies a building's homes, beds, produce and services by. */
@@ -36,18 +37,18 @@ export function layout(sim) {
   sim.layoutRev = (sim.layoutRev ?? 0) + 1;
 }
 
-/** Every tile that can be walked to from the sky gate; footprint tiles in `walls` count as built on. */
-export function reachable(sim, walls = null) {
+/** Every tile that can be walked to from the sky gate; footprint tiles in `walls` count as built on, those in `gone` as cleared. */
+export function reachable(sim, walls = null, gone = null) {
   const m = sim.map, N = m.N, seen = new Uint8Array(N * N), g = m.near(m.gate.x, m.gate.z), list = g ? [m.idx(g.x, g.z)] : []; if (list.length) seen[list[0]] = 1;
-  while (list.length) { const k = list.pop(), x = k % N, z = (k / N) | 0, h = m.step(k); for (let d = 0; d < 4; d++) { const nx = x + (d === 0 ? 1 : d === 1 ? -1 : 0), nz = z + (d === 2 ? 1 : d === 3 ? -1 : 0); if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue; const q = nz * N + nx; if (seen[q] || m.cost[q] === Infinity || walls?.has(q) || Math.abs(m.step(q) - h) > 0.6) continue; seen[q] = 1; list.push(q); } }
+  while (list.length) { const k = list.pop(), x = k % N, z = (k / N) | 0, h = m.step(k); for (let d = 0; d < 4; d++) { const nx = x + (d === 0 ? 1 : d === 1 ? -1 : 0), nz = z + (d === 2 ? 1 : d === 3 ? -1 : 0); if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue; const q = nz * N + nx; if (seen[q] || (m.cost[q] === Infinity && !gone?.has(q)) || walls?.has(q) || Math.abs(m.step(q) - h) > 0.6) continue; seen[q] = 1; list.push(q); } }
   return seen;
 }
 /** The tile people head for when they visit a building. */
 const wayIn = (sim, b) => { const def = sim.reg.get("buildings", b.def), p = needsDoor(def) ? doorOf(sim, b) : def.open ? centre(sim, b) : null; return p ? sim.map.idx(p.x, p.z) : -1; };
-/** What a new building would wall in, by name, or null. */
-function cutOff(sim, b) {
-  const m = sim.map, [w, d] = footprint(sim.reg.get("buildings", b.def), b.rot), walls = new Set(); for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) walls.add(m.idx(b.x + i + 0.5, b.z + j + 0.5));
-  const seen = reachable(sim, walls), k = wayIn(sim, b); if (k >= 0 && !seen[k]) return "its own door"; for (const o of sim.S.buildings) { const q = wayIn(sim, o); if (q >= 0 && sim.reach[q] && !seen[q]) return `the ${sim.bdef(o).name.toLowerCase()}`; }
+const tilesOf = (sim, b) => { const m = sim.map, [w, d] = footprint(sim.reg.get("buildings", b.def), b.rot), out = new Set(); for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) out.add(m.idx(b.x + i + 0.5, b.z + j + 0.5)); return out; };
+/** What a new building would wall in, by name, or null. was: the building itself where it stands now, if it is being moved. */
+function cutOff(sim, b, was = null) {
+  const m = sim.map, seen = reachable(sim, tilesOf(sim, b), was && tilesOf(sim, was)), k = wayIn(sim, b); if (k >= 0 && !seen[k]) return "its own door"; for (const o of sim.S.buildings) { if (o === was) continue; const q = wayIn(sim, o); if (q >= 0 && sim.reach[q] && !seen[q]) return `the ${sim.bdef(o).name.toLowerCase()}`; }
   for (const [id, s] of Object.entries(m.sites)) { const L = Math.hypot(s.x, s.z), p = m.near(s.x - (s.x / L) * 2.1, s.z - (s.z / L) * 2.1); const q = p && m.idx(p.x, p.z); if (p && sim.reach[q] && !seen[q]) return sim.reg.get("dungeons", id).name; } return null;
 }
 /** Can people get to it at all? A road taken up over water can strand a building. */
@@ -55,19 +56,21 @@ export const canReach = (sim, b) => { const k = wayIn(sim, b); return k < 0 || !
 /** Someone who cannot walk where they want: if they are walled in, set them down outside the hall. */
 export function rescue(sim, a) { const k = sim.map.idx(a.x, a.z); if (k >= 0 && sim.reach[k]) return; const hall = sim.S.buildings.find((b) => sim.bdef(b).fixed), g = sim.map.gate, p = hall && canReach(sim, hall) ? doorOf(sim, hall) : sim.map.near(g.x, g.z); if (!p) return; sim.fx("town", "arcane/blink-in", p, { scale: 0.7 }); a.x = a.px = p.x; a.z = a.pz = p.z; a.y = sim.map.heightAt(p.x, p.z); a.path = null; }
 
-export function canPlace(sim, id, x, z, rot = 0) {
-  const def = sim.reg.get("buildings", id), m = sim.map, S = sim.S, [w, d] = footprint(def, rot), claim = sim.rank.claim, tiles = []; let why = null;
+/** May a building stand here? was: the building itself, if it is only being moved: then it is not in its own way, and the town may have it. */
+export function canPlace(sim, id, x, z, rot = 0, was = null) {
+  const def = sim.reg.get("buildings", id), m = sim.map, S = sim.S, [w, d] = footprint(def, rot), claim = sim.rank.claim, tiles = [], taken = (k) => sim.grid[k] && sim.grid[k] !== was?.id, doors = was ? new Set(S.buildings.filter((o) => o !== was && needsDoor(sim.bdef(o))).map((o) => { const p = doorOf(sim, o); return m.idx(p.x, p.z); })) : sim.doors; let why = null;
   for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) {
     const px = x + i + 0.5, pz = z + j + 0.5, k = m.idx(px, pz); let bad = null;
     if (k < 0 || m.kind[k] !== LAND) bad = m.kind[k] === WATER ? "That is water" : "There is no ground there";
     else if (m.reserved[k] || m.h[k] !== 0) bad = "The ground is too rough";
     else if (Math.hypot(px, pz) > claim) bad = "Outside the town's land. A higher rank claims more";
-    else if (sim.grid[k]) bad = "Something stands there already";
-    else if (sim.doors.has(k)) bad = "That would block a door";
+    else if (taken(k)) bad = "Something stands there already";
+    else if (doors.has(k)) bad = "That would block a door";
     tiles.push({ x: x + i, z: z + j, ok: !bad }); why ??= bad;
   }
-  if (!why && needsDoor(def)) { const p = doorOf(sim, { def: id, x, z, rot }), k = m.idx(p.x, p.z); if (k < 0 || m.kind[k] !== LAND || (sim.grid[k] && !sim.bdef(sim.building(sim.grid[k])).open) || m.h[k] !== 0) why = "The door would be blocked. Turn it with R"; }
-  if (!why && !def.open) { const cut = cutOff(sim, { def: id, x, z, rot }); if (cut) why = `That would cut off the way to ${cut}`; }
+  if (!why && needsDoor(def)) { const p = doorOf(sim, { def: id, x, z, rot }), k = m.idx(p.x, p.z); if (k < 0 || m.kind[k] !== LAND || (taken(k) && !sim.bdef(sim.building(sim.grid[k])).open) || m.h[k] !== 0) why = "The door would be blocked. Turn it with R"; }
+  if (!why && !def.open) { const cut = cutOff(sim, { def: id, x, z, rot }, was); if (cut) why = `That would cut off the way to ${cut}`; }
+  if (was) return { ok: !why, why, tiles, door: needsDoor(def) ? doorOf(sim, { def: id, x, z, rot }) : null };
   if ((def.rank ?? 0) > S.rank) why = `Needs the rank of ${sim.reg.all("ranks")[def.rank].name.toLowerCase()}`;
   const n = S.buildings.filter((b) => b.def === id).length;
   if (def.unique && n) why = "The town needs only one"; else if (def.max && n >= def.max) why = `The town can have ${def.max}`;
@@ -93,15 +96,36 @@ export function stock(sim, r, n) { sim.S.res[r] = Math.max(0, (sim.S.res[r] ?? 0
 export function place(sim, id, x, z, rot, { free = false, done = false } = {}) {
   const def = sim.reg.get("buildings", id), S = sim.S, m = sim.map, [w, d] = footprint(def, rot);
   const b = { id: S.nextId++, def: id, x, z, rot, level: 1, built: done ? 1 : 0, done, hp: def.hp ?? 220 + def.size[0] * def.size[1] * 25, seed: sim.rng.int(1, 1e6), stock: {}, craft: null, sold: 0, takings: 0, served: 0 };
-  b.maxHp = b.hp; S.buildings.push(b);
-  const fell = (k) => { if (m.tree[k]) { m.tree[k] = 0; S.felled.push(k); } };
-  for (let j = -0; j < d; j++) for (let i = 0; i < w; i++) { const k = m.idx(x + i + 0.5, z + j + 0.5); fell(k); if (sim.road[k]) { sim.road[k] = 0; S.roads = S.roads.filter((q) => q !== k); } }
+  b.maxHp = b.hp; S.buildings.push(b); settleOn(sim, b);
+  if (!free) sim.emit({ k: "placed", id: b.id });
+  return b;
+}
+/** Clear the ground a building has just been put on: trees, roads, and whoever stood there. */
+function settleOn(sim, b) {
+  const S = sim.S, m = sim.map, def = sim.bdef(b), fell = (k) => { if (m.tree[k]) { m.tree[k] = 0; S.felled.push(k); } };
+  for (const k of tilesOf(sim, b)) { fell(k); if (sim.road[k]) { sim.road[k] = 0; S.roads = S.roads.filter((q) => q !== k); } }
   if (needsDoor(def)) { const p = doorOf(sim, b); fell(m.idx(p.x, p.z)); }
   layout(sim);
   // nobody is left standing in a wall
   for (const a of S.actors) if (a.zone === "town" && !a.inside && !m.walkable(a.x, a.z)) { const p = m.near(a.x, a.z); if (p) { a.x = a.px = p.x; a.z = a.pz = p.z; a.path = null; } }
-  if (!free) sim.emit({ k: "placed", id: b.id });
-  return b;
+}
+/** May this building be moved here? As canPlace, and a few times when it must stay put. */
+export function canMove(sim, id, x, z, rot = 0) {
+  const b = sim.building(id); if (!b) return { ok: false, why: "It is gone", tiles: [] }; const can = canPlace(sim, b.def, x, z, rot, b), S = sim.S;
+  if (S.cup?.on?.b === id) return { ...can, ok: false, why: "Not in the middle of a tournament" }; if (S.raid?.phase === "fight") return { ...can, ok: false, why: "Not while raiders are in the town" }; return can;
+}
+/** Move a building, free and at once. Its level, stock and people come along; only the ground plan changes. */
+export function moveBuilding(sim, id, x, z, rot = 0) {
+  const can = canMove(sim, id, x, z, rot); if (!can.ok) return can; const S = sim.S, m = sim.map, b = sim.building(id); if (b.x === x && b.z === z && b.rot === rot) return { ok: true, same: true };
+  const old = tilesOf(sim, b); b.x = x; b.z = z; b.rot = rot; settleOn(sim, b); const now = tilesOf(sim, b), door = m.near(doorOf(sim, b).x, doorOf(sim, b).z);
+  for (const a of S.actors) {
+    if (a.zone !== "town") continue; const mine = a.task?.b === id || a.work === id || a.home === id;
+    if (a.inside === id) { if (door) { a.x = a.px = door.x; a.z = a.pz = door.z; a.y = m.heightAt(door.x, door.z); } continue; } // they noticed nothing
+    if (a.kind === "vil" && mine) { a.mode = null; a.path = null; a.at = null; continue; } // sets out again from here
+    if (a.task?.b === id) { a.task = null; a.busy = false; a.path = null; a.pause = 0.5; if (typeof a.work === "string") a.work = null; continue; }
+    if (a.path?.slice(a.pi).some((p) => { const k = m.idx(p.x, p.z); return now.has(k) || old.has(k); })) { const to = a.path.at(-1); if (!sim.walk(a, to.x, to.z)) a.path = null; } // round it
+  }
+  const c = centre(sim, b); sim.fx("town", "impacts/heavy-landing", { x: c.x, y: 0, z: c.z }, { scale: 0.7 }); sim.sfx("build", { zone: "town", ...c }); sim.count("moved"); sim.emit({ k: "placed", id }); return { ok: true };
 }
 export function build(sim, id, x, z, rot = 0) {
   const can = canPlace(sim, id, x, z, rot); if (!can.ok) return can;
@@ -158,13 +182,13 @@ export function damage(sim, b, n) {
 
 // ---------------------------------------------------------------- shops
 export const shopSlots = (def) => (def.services ?? []).filter((s) => s.type === "shop").flatMap((s) => s.sells);
-export const catalogue = (sim, b) => { const slots = shopSlots(sim.bdef(b)); return slots.length ? sim.reg.all("items").filter((i) => slots.includes(i.slot) && i.tier <= b.level * 2).sort((p, q) => p.tier - q.tier) : []; };
+export const catalogue = (sim, b) => { const slots = shopSlots(sim.bdef(b)); return slots.length ? sim.reg.all("items").filter((i) => slots.includes(i.slot) && !i.relic && i.tier <= b.level * 2).sort((p, q) => p.tier - q.tier) : []; };
 export const staffing = (sim, b) => { const need = sim.bdef(b).workers ?? 0; return need ? clamp((b.staff ?? 0) / need, 0, 1) : 1; };
 export const isOpen = (sim, b) => b.done && !b.ruined && staffing(sim, b) > 0;
 export const priceTag = (sim, item) => Math.round(item.price * (1 + sim.S.tax.sales / 100));
 /** How many of an item the shop would like on the shelf: what the adventurers now in town could use. */
 function wanted(sim, item) {
-  let n = 0; for (const a of sim.S.actors) if (a.kind === "adv") { if (item.slot === "potion") n += a.lvl >= (item.tier - 1) * 4 ? 1 : 0; else { const has = a.gear[item.slot] ? sim.reg.find("items", a.gear[item.slot])?.tier ?? 0 : 0; if (item.tier > has && item.tier <= has + 2 && a.gold + 60 + a.lvl * 25 > item.price * 0.6) n++; } }
+  let n = 0; for (const a of sim.S.actors) if (a.kind === "adv") { if (item.slot === "potion") n += a.lvl >= (item.tier - 1) * 4 ? 1 : 0; else { const has = gearTier(sim, a, item.slot); if (item.tier > has && item.tier <= has + 2 && a.gold + 60 + a.lvl * 25 > item.price * 0.6) n++; } }
   return item.slot === "potion" ? Math.min(8, n + 1) : Math.min(3, Math.ceil(n * 0.6));
 }
 function runShop(sim, b, dt) {

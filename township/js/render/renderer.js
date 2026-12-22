@@ -6,7 +6,7 @@ import { program, target, texture } from "./gl.js";
 import { Mesh, shape, STRIDE } from "./mesh.js";
 import { Body, PRIMS } from "./rigs.js";
 import { Camera, DEPTH } from "./camera.js";
-import { FINAL_FS, FX_FS, FX_VS, LIGHT_FS, SCREEN_VS, SHADOW_FS, SURFACE_FS, SURFACE_VS } from "./shaders.js";
+import { BLUR_FS, FINAL_FS, FX_FS, FX_VS, LIGHT_FS, SCREEN_VS, SHADOW_FS, SURFACE_FS, SURFACE_VS } from "./shaders.js";
 
 const SHADOW = 2048, INST = 12;
 
@@ -23,10 +23,10 @@ export class Batch {
 export class Renderer {
   constructor(canvas) {
     const gl = (this.gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" })); if (!gl) throw new Error("no-webgl2");
-    this.canvas = canvas; this.models = new Map(); this.time = 0; this.w = this.h = 0; this.scale = 3;
+    this.canvas = canvas; this.glow = true; this.models = new Map(); this.time = 0; this.w = this.h = 0; this.scale = 3;
     const S = "#define STATIC\n"; this.P = {
       solid: program(gl, SURFACE_VS, SURFACE_FS, S), part: program(gl, SURFACE_VS, SURFACE_FS), solidShadow: program(gl, SURFACE_VS, SHADOW_FS, S), partShadow: program(gl, SURFACE_VS, SHADOW_FS),
-      light: program(gl, SCREEN_VS, LIGHT_FS), fx: program(gl, FX_VS, FX_FS), final: program(gl, SCREEN_VS, FINAL_FS),
+      light: program(gl, SCREEN_VS, LIGHT_FS), fx: program(gl, FX_VS, FX_FS), final: program(gl, SCREEN_VS, FINAL_FS), blur: program(gl, SCREEN_VS, BLUR_FS),
     };
     this.empty = gl.createVertexArray();
     this.shTex = texture(gl, SHADOW, SHADOW, { format: "depth", filter: gl.LINEAR }); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL); this.shBuf = target(gl, [], this.shTex);
@@ -51,9 +51,11 @@ export class Renderer {
   drop(key) { const m = this.models.get(key); if (!m) return; this.gl.deleteVertexArray(m.vao); this.gl.deleteBuffer(m.vb); this.gl.deleteBuffer(m.ib); this.models.delete(key); }
 
   targets(w, h) {
-    const gl = this.gl, col = texture(gl, w, h), nor = texture(gl, w, h), dep = texture(gl, w, h, { format: "depth" }), lit = texture(gl, w, h);
-    return { w, h, col, nor, dep, lit, geo: target(gl, [col, nor], dep), light: target(gl, [lit]), over: target(gl, [lit], dep), free() { for (const t of [col, nor, dep, lit]) gl.deleteTexture(t); for (const f of [this.geo, this.light, this.over]) gl.deleteFramebuffer(f); } };
+    const gl = this.gl, col = texture(gl, w, h), nor = texture(gl, w, h), dep = texture(gl, w, h, { format: "depth" }), lit = texture(gl, w, h), hot = texture(gl, w, h, { filter: gl.LINEAR }), sw = Math.max(1, w >> 1), sh = Math.max(1, h >> 1), a = texture(gl, sw, sh, { filter: gl.LINEAR }), soft = texture(gl, sw, sh, { filter: gl.LINEAR }), all = [col, nor, dep, lit, hot, a, soft];
+    return { w, h, sw, sh, col, nor, dep, lit, hot, a, soft, geo: target(gl, [col, nor], dep), light: target(gl, [lit, hot]), over: target(gl, [lit, hot], dep), blurA: target(gl, [a]), blurB: target(gl, [soft]), free() { for (const t of all) gl.deleteTexture(t); for (const f of [this.geo, this.light, this.over, this.blurA, this.blurB]) gl.deleteFramebuffer(f); } };
   }
+  /** Soften what glows in a finished picture. */
+  spill(T) { const gl = this.gl; gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.empty); gl.viewport(0, 0, T.sw, T.sh); gl.bindFramebuffer(gl.FRAMEBUFFER, T.blurA); this.P.blur.use({ u_img: T.hot, u_dir: [1 / T.sw, 0] }); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindFramebuffer(gl.FRAMEBUFFER, T.blurB); this.P.blur.use({ u_img: T.a, u_dir: [0, 1 / T.sh] }); gl.drawArrays(gl.TRIANGLES, 0, 3); }
   /** Fit the canvas: whole device pixels per art pixel, about `lines` art pixels high. */
   resize(cssW, cssH, dpr = 1, lines = 360) {
     const W = Math.max(1, Math.round(cssW * dpr)), H = Math.max(1, Math.round(cssH * dpr)), scale = Math.max(1, Math.round(Math.min(H / lines, W / (lines * 1.05)))); if (this.outW === W && this.outH === H && this.scale === scale) return false;
@@ -91,6 +93,8 @@ export class Renderer {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     // 4. effects
     if (scene.fx?.n) { gl.bindFramebuffer(gl.FRAMEBUFFER, T.over); gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); P.fx.use({ u_vp: cam.vp, u_res: [T.w, T.h], u_depth: DEPTH, u_fx: scene.fx.tex }); gl.bindVertexArray(this.fxVao); gl.bindBuffer(gl.ARRAY_BUFFER, this.fxBuf); gl.bufferData(gl.ARRAY_BUFFER, scene.fx.data.subarray(0, scene.fx.n * 16), gl.DYNAMIC_DRAW); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, scene.fx.n); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); }
+    // 5. glow
+    if (this.glow && !bare) this.spill(T);
   }
   /** A second, smaller picture shown over the first: a rectangle of the canvas in device pixels. was: the one it replaces. */
   window(x, y, W, H, scale, was = null) { const even = (n) => n + (n % 2), w = even(Math.ceil(W / scale) + 4), h = even(Math.ceil(H / scale) + 4); let T = was?.T; if (!T || T.w !== w || T.h !== h) { T?.free(); T = this.targets(w, h); } return { x, y, W, H, scale, T, w, h, mx: (w - W / scale) / 2, my: (h - H / scale) / 2 }; }
@@ -98,7 +102,7 @@ export class Renderer {
   present(cam, env, { flash = 0, fade = 0 } = {}, V = { x: 0, y: 0, W: this.outW, H: this.outH, scale: this.scale, T: this.view, mx: this.mx, my: this.my }) {
     const gl = this.gl, T = V.T; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(V.x, this.outH - V.y - V.H, V.W, V.H); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(this.empty);
     const u = cam.x * cam.right[0] + cam.z * cam.right[2], v = cam.x * cam.up[0] + cam.z * cam.up[2];
-    this.P.final.use({ u_img: T.lit, u_res: [T.w, T.h], u_frac: [V.mx + cam.fx, V.my + cam.fy], u_out: [V.W, V.H], u_scale: V.scale, u_time: this.time % 1000, u_rain: env.rain, u_snowing: env.snowing, u_fog: env.fog, u_fogCol: env.cloud, u_flash: flash, u_fade: fade, u_night: env.night, u_vig: 0.55, u_scroll: [Math.round((u * cam.ppu) % 7600), Math.round((v * cam.ppu) % 7600)] }); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.P.final.use({ u_img: T.lit, u_soft: T.soft, u_glow: this.glow ? 0.34 + 0.56 * env.night : 0, u_res: [T.w, T.h], u_frac: [V.mx + cam.fx, V.my + cam.fy], u_out: [V.W, V.H], u_scale: V.scale, u_time: this.time % 1000, u_rain: env.rain, u_snowing: env.snowing, u_fog: env.fog, u_fogCol: env.cloud, u_flash: flash, u_fade: fade, u_night: env.night, u_vig: 0.55, u_scroll: [Math.round((u * cam.ppu) % 7600), Math.round((v * cam.ppu) % 7600)] }); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
   /** A small picture of a model or a body for the interface: a canvas with a clear background. draw(body) or batch model. */

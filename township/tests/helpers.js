@@ -13,5 +13,5 @@ export function sane(sim) {
   const S = sim.S, ids = new Set();
   assert.ok(Number.isFinite(S.gold) && S.gold >= -0.01, `gold is ${S.gold}`); for (const [k, v] of Object.entries(S.res)) assert.ok(Number.isFinite(v) && v >= -0.01, `${k} is ${v}`);
   for (const a of S.actors) { assert.ok(!ids.has(a.id), "two actors share an id"); ids.add(a.id); for (const k of ["x", "y", "z", "hp", "maxHp"]) assert.ok(Number.isFinite(a[k]), `${a.kind} ${a.def} has ${k} = ${a[k]}`); assert.ok(a.hp <= a.maxHp + 1, `${a.def} has ${a.hp} of ${a.maxHp} health`); if (a.kind === "adv") { assert.ok(a.gold >= -0.01); assert.ok(a.mood >= 0 && a.mood <= 100); } }
-  for (const r of S.runs) for (const id of r.party) assert.ok(!sim.actor(id) || [r.id, "limbo", "town"].includes(sim.actor(id).zone));
+  for (const r of S.runs) for (const id of r.party) assert.ok(!sim.actor(id) || ["limbo", "town", "arena", ...S.runs.map((q) => q.id)].includes(sim.actor(id).zone));
 }

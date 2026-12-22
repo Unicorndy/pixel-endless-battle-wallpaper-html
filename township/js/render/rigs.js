@@ -4,6 +4,7 @@
 
 import { clamp, hash, rgb, shade } from "../core/util.js";
 import { matId } from "./mesh.js";
+import { cap, crab, kraken, mimic, turret } from "./creatures.js";
 
 export const PRIMS = ["box", "cone", "ball", "cyl", "wedge", "hip"];
 const FLOATS = 14;
@@ -40,6 +41,8 @@ const HELD = {
   axe(B, c, L) { B.box(0, -0.2, 0, 0.05, 0.72, 0.05, "#7a4a2a"); B.box(0, 0.3, 0.1, 0.05, 0.22, 0.2, c, "metal", L.weaponGlow); B.box(0, 0.34, -0.07, 0.04, 0.14, 0.1, c, "metal", L.weaponGlow); },
   club(B, c) { B.cyl(0, -0.15, 0, 0.09, 0.3, 0.09, "#6b4a34", "bark"); B.cyl(0, 0.12, 0, 0.2, 0.46, 0.2, "#7a5236", "bark"); for (let i = 0; i < 4; i++) B.box(cos(i * 1.57) * 0.11, 0.36, sin(i * 1.57) * 0.11, 0.06, 0.06, 0.06, "#dfe3ea", "metal"); },
   mace(B, c, L) { B.box(0, -0.12, 0, 0.05, 0.42, 0.05, "#7a4a2a"); B.ball(0, 0.26, 0, 0.18, 0.18, 0.18, c, "metal", L.weaponGlow); },
+  warhammer(B, c, L) { B.box(0, -0.2, 0, 0.055, 0.62, 0.055, "#5a3a2a"); B.box(0, 0.32, 0, 0.17, 0.19, 0.36, c, "metal", L.weaponGlow); for (const k of [-1, 1]) B.box(0, 0.3, k * 0.19, 0.2, 0.23, 0.06, L.trim ?? "#ffd34d", "metal"); B.hip(0, 0.51, 0, 0.1, 0.12, 0.1, L.trim ?? "#ffd34d", "metal"); },
+  wrench(B, c, L) { B.box(0, -0.16, 0, 0.055, 0.46, 0.05, c, "metal", L.weaponGlow); B.box(0, 0.28, 0, 0.07, 0.1, 0.17, c, "metal", L.weaponGlow); for (const k of [-1, 1]) B.box(0, 0.36, k * 0.075, 0.07, 0.12, 0.055, c, "metal", L.weaponGlow); B.box(0, -0.18, 0, 0.07, 0.14, 0.07, "#8f2340"); },
   hammer(B, c) { B.box(0, -0.12, 0, 0.05, 0.4, 0.05, "#7a4a2a"); B.box(0, 0.24, 0, 0.12, 0.12, 0.24, "#8a90a0", "metal"); },
   pick(B) { B.box(0, -0.16, 0, 0.05, 0.54, 0.05, "#7a4a2a"); B.box(0, 0.34, 0, 0.05, 0.07, 0.46, "#8a90a0", "metal"); },
   hoe(B) { B.box(0, -0.3, 0, 0.04, 0.84, 0.04, "#a5743f"); B.box(0, 0.5, 0.08, 0.16, 0.05, 0.16, "#8a90a0", "metal"); },
@@ -69,6 +72,13 @@ const HATS = {
   wide(B, L, hair) { B.box(0, 0.02, -0.15, 0.35, 0.18, 0.08, hair); B.cyl(0, 0.2, 0, 0.7, 0.05, 0.62, "#5b3a2e"); B.cyl(0, 0.24, 0, 0.36, 0.17, 0.34, "#5b3a2e"); B.cyl(0, 0.24, 0, 0.38, 0.05, 0.36, L.trim); },
   wings(B, L, hair) { B.box(0, 0.02, -0.16, 0.36, 0.3, 0.09, hair); B.box(0, 0.2, 0, 0.38, 0.11, 0.37, L.trim, "metal"); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) B.joint(s * 0.2, 0.2 + i * 0.03, -0.02 - i * 0.05, -0.5 - i * 0.25, 0, s * -0.35, () => B.box(0, 0, 0, 0.04, 0.24 - i * 0.04, 0.08, "#ffffff")); },
   top(B, L, hair) { B.box(0, 0.02, -0.15, 0.35, 0.18, 0.08, hair); B.cyl(0, 0.21, 0, 0.56, 0.05, 0.56, "#2a1f33"); B.cyl(0, 0.25, 0, 0.36, 0.3, 0.36, "#2a1f33"); B.cyl(0, 0.26, 0, 0.38, 0.08, 0.38, L.trim); },
+  tricorn(B, L, hair) { B.box(0, 0.02, -0.15, 0.35, 0.18, 0.08, hair); const c = "#2a2233"; B.cyl(0, 0.23, -0.01, 0.4, 0.16, 0.38, c); for (const [r, w] of [[Math.PI, 0.5], [0.95, 0.46], [-0.95, 0.46]]) B.joint(0, 0.22, -0.01, 0, r, 0, () => B.joint(0, 0, 0.2, 0.35, 0, 0, () => { B.box(0, 0, 0, w, 0.13, 0.05, c); B.box(0, 0.12, 0, w, 0.035, 0.06, L.trim, "metal"); })); B.box(0, 0.24, 0.235, 0.1, 0.09, 0.03, "#f2ecdc", "bone"); },
+  skull(B, L) { B.box(0, 0.2, -0.03, 0.4, 0.1, 0.36, shade(one(L.cloth, 0), -0.1), "cloth"); B.box(0, 0.28, 0.02, 0.28, 0.2, 0.28, "#f2ecdc", "bone"); B.box(0, 0.24, 0.13, 0.18, 0.08, 0.1, "#e2d9c4", "bone"); for (const k of [-1, 1]) { B.box(k * 0.07, 0.35, 0.155, 0.07, 0.07, 0.02, "#2a1a2a"); B.joint(k * 0.14, 0.44, -0.06, -0.3, 0, k * -0.5, () => B.box(0, 0, 0, 0.05, 0.32, 0.09, k > 0 ? "#e2474b" : "#ffb52e", "cloth")); } },
+  antlers(B, L, hair) { HATS.none(B, L, hair); B.cyl(0, 0.21, 0, 0.4, 0.05, 0.4, "#6b8f3f", "leaf"); for (const k of [-1, 1]) B.joint(k * 0.12, 0.3, -0.02, -0.1, 0, k * -0.5, () => { B.box(0, 0, 0, 0.045, 0.34, 0.045, "#c9a878", "bone"); B.joint(0, 0.13, 0, 0.5, 0, k * -0.7, () => B.box(0, 0, 0, 0.035, 0.18, 0.035, "#d9bb8f", "bone")); B.joint(0, 0.24, 0, -0.4, 0, k * 0.8, () => B.box(0, 0, 0, 0.035, 0.16, 0.035, "#d9bb8f", "bone")); }); B.ball(0.16, 0.18, 0.12, 0.09, 0.09, 0.09, "#e2474b", "flower"); },
+  fur(B, L, hair) { B.box(0, 0.02, -0.16, 0.36, 0.2, 0.09, hair); const c = L.cape ?? "#6b5040"; B.box(0, 0.2, -0.03, 0.42, 0.17, 0.4, c, "leaf"); B.box(0, 0.22, 0.19, 0.2, 0.1, 0.14, shade(c, 0.25), "leaf"); B.box(0, 0.27, 0.265, 0.07, 0.05, 0.03, "#241626"); for (const k of [-1, 1]) { B.hip(k * 0.13, 0.35, -0.02, 0.12, 0.16, 0.08, c, "leaf"); B.box(k * 0.19, 0, -0.04, 0.06, 0.2, 0.26, c, "leaf"); } B.box(0, -0.12, -0.19, 0.34, 0.32, 0.07, c, "leaf"); },
+  crest(B, L, hair) { const c = L.armorColor ?? L.armor ?? "#e8d9a8"; B.box(0, 0.02, -0.15, 0.36, 0.2, 0.09, hair); B.box(0, 0.2, -0.02, 0.4, 0.17, 0.38, c, "metal"); B.box(0, 0.19, 0.17, 0.4, 0.07, 0.05, L.trim, "metal", 0.1); for (const k of [-1, 1]) B.box(k * 0.185, 0, 0.03, 0.05, 0.22, 0.2, c, "metal"); if (L.plume) for (let i = 0; i < 5; i++) B.box(0, 0.36 - i * 0.045, 0.13 - i * 0.1, 0.08, 0.17, 0.12, i % 2 ? shade(L.plume, 0.18) : L.plume, "cloth"); },
+  goggles(B, L, hair) { HATS.none(B, L, hair); B.box(0, 0.19, 0, 0.39, 0.06, 0.38, "#5a3a2a"); for (const k of [-1, 1]) B.joint(k * 0.09, 0.25, 0.17, 1.4, 0, 0, () => { B.cyl(0, 0, 0, 0.15, 0.08, 0.15, "#d9a441", "metal"); B.cyl(0, 0.05, 0, 0.1, 0.045, 0.1, "#8fe0ff", "glow"); }); B.joint(0.1, 0.32, -0.08, -0.3, 0, -0.2, () => B.box(0, 0, 0, 0.08, 0.14, 0.06, hair)); },
+  long(B, L, hair) { HATS.none(B, L, hair); B.joint(0, 0.2, -0.17, 0.12, 0, 0, () => { B.box(0, -0.5, 0, 0.36, 0.58, 0.09, hair); B.box(0, -0.62, -0.01, 0.24, 0.16, 0.07, shade(hair, 0.15)); }); for (const k of [-1, 1]) B.box(k * 0.185, -0.2, 0.06, 0.06, 0.42, 0.1, hair); B.ball(0.15, 0.24, 0.12, 0.12, 0.1, 0.08, L.trim, "metal", 0.3); },
   crown(B, L) { B.cyl(0, 0.24, 0, 0.42, 0.1, 0.42, "#ffd34d", "metal", 0.15); for (let i = 0; i < 6; i++) { const a = i * 1.047; B.hip(cos(a) * 0.18, 0.33, sin(a) * 0.18, 0.09, 0.13, 0.09, "#ffd34d", "metal", 0.2); } B.box(0, 0.25, 0.2, 0.07, 0.07, 0.04, "#e2474b", "glow"); },
 };
 
@@ -79,12 +89,14 @@ function biped(B, L, s) {
   const held = L.weapon && HELD[L.weapon] ? L.weapon : null, armour = L.armorColor ?? L.armor, thin = L.bones ? 0.62 : 1;
   B.joint(0, jump, 0, 0, 0, 0, () => {
     const boot = L.bones ? skin : L.fur ? cloth : "#4a3028", leg = L.bones ? skin : L.robe ? cloth : armour ?? shade(cloth, -0.35);
-    if (!L.robe || w > 0.2) for (const k of [-1, 1]) B.joint(k * 0.09, 0.27, 0, -k * step * 0.75, 0, 0, () => { B.box(0, -0.2, 0, 0.13 * thin, 0.2, 0.14 * thin, leg, L.bones ? "bone" : "plain"); B.box(0, -0.27, 0.02, 0.15 * (thin + 0.1), 0.09, 0.2, boot); });
+    if (L.tail) { for (let i = 0; i < 7; i++) { const q = i / 6, a = s.t * 2.4 - i * 0.7, x = sin(a) * 0.09 * q, k = 0.34 * (1 - q * 0.62); B.ball(x, 0.16 - Math.min(0.15, i * 0.06) + (i > 4 ? (i - 4) * 0.05 : 0), 0.04 - i * 0.13, k, k * 0.95, k, i % 2 ? L.tail : shade(L.tail, 0.14), "shingle"); } B.joint(sin(s.t * 2.4 - 4.6) * 0.1, 0.18, -0.8, 0.5, sin(s.t * 2.4 - 5) * 0.5, 0, () => { for (const k of [-1, 1]) B.joint(k * 0.05, 0, 0, 0, k * 0.55, 0, () => B.box(k * 0.09, 0, -0.14, 0.2, 0.05, 0.3, L.fin, "plain", 0.35)); }); }
+    else if (!L.robe || w > 0.2) for (const k of [-1, 1]) B.joint(k * 0.09, 0.27, 0, -k * step * 0.75, 0, 0, () => { B.box(0, -0.2, 0, 0.13 * thin, 0.2, 0.14 * thin, leg, L.bones ? "bone" : "plain"); B.box(0, -0.27, 0.02, 0.15 * (thin + 0.1), 0.09, 0.2, boot); });
     B.joint(0, 0.25 + bob, 0, lean, 0, 0, () => {
       const bw = L.belly ? 0.46 : 0.34;
       if (L.robe) { B.box(0, -0.22, 0, 0.42, 0.26, 0.34, cloth, "cloth"); B.box(0, -0.23, 0, 0.45, 0.05, 0.37, trim, "cloth"); }
       if (L.bones && !L.robe) { B.box(0, 0, 0, 0.09, 0.3, 0.08, skin, "bone"); for (let i = 0; i < 3; i++) B.box(0, 0.08 + i * 0.08, 0.01, 0.28, 0.045, 0.18, skin, "bone"); B.box(0, -0.02, 0, 0.26, 0.08, 0.18, cloth, "cloth"); }
       else { B.box(0, -0.01, 0, bw, 0.32, L.belly ? 0.4 : 0.23, L.bare ? skin : armour ?? cloth, L.fur ? "leaf" : armour ? "metal" : "cloth"); if (L.bare) { B.box(0, -0.02, 0, 0.36, 0.1, 0.25, cloth, "cloth"); B.joint(0, 0.16, 0, 0, 0, 0.7, () => B.box(0, -0.16, 0, 0.06, 0.34, 0.26, "#5a3322")); } else B.box(0, 0.03, 0, bw + 0.02, 0.06, L.belly ? 0.42 : 0.25, L.sash ? trim : "#5a3322"); if (armour) { B.box(0, 0.1, 0.115, 0.14, 0.14, 0.02, cloth, "cloth"); for (const k of [-1, 1]) B.box(k * 0.21, 0.2, 0, 0.14, 0.12, 0.2, armour, "metal"); } else if (!L.bare && !L.fur) B.box(0, 0.23, 0, bw + 0.02, 0.05, 0.25, trim, "cloth"); }
+      if (L.coat) { for (const k of [-1, 1]) { B.box(k * 0.15, -0.2, 0.02, 0.1, 0.5, 0.27, shade(cloth, -0.18), "cloth"); B.box(k * 0.1, -0.18, 0.14, 0.03, 0.46, 0.02, trim, "metal"); } B.box(0, -0.2, -0.12, 0.34, 0.3, 0.06, shade(cloth, -0.18), "cloth"); }
       if (L.apron) B.box(0, -0.12, 0.125, 0.24, 0.32, 0.02, L.apron, "cloth"); if (L.chain) { B.box(0, 0.18, 0.125, 0.22, 0.04, 0.03, "#ffd34d", "metal"); B.box(0, 0.1, 0.13, 0.09, 0.09, 0.03, "#ffd34d", "metal", 0.2); }
       if (L.cape) B.joint(0, 0.28, -0.13, 0.12 + w * 0.5 + sin(s.t * 3 + seed) * 0.05, 0, 0, () => { B.box(0, -0.42, -0.01, 0.38, 0.43, 0.035, L.cape, "cloth"); B.box(0, -0.04, 0, 0.36, 0.05, 0.06, trim, "cloth"); });
       // arms: the right one does the hitting
@@ -115,10 +127,10 @@ function blob(B, L, s) {
   for (const k of [-1, 1]) B.box(k * 0.13, y + h * 0.42, w * 0.44, 0.09, 0.13, 0.05, L.eye ?? "#241626", L.eye ? "glow" : "plain"); B.box(0, y + h * 0.28, w * 0.46, 0.13, 0.04, 0.04, "#241626"); if (L.spikes) for (let i = 0; i < 6; i++) { const a = i * 1.05 + s.t * 0.4; B.hip(cos(a) * 0.26, y + h * 0.72, sin(a) * 0.22, 0.12, 0.22, 0.12, L.eye, "glow"); }
 }
 function quad(B, L, s) {
-  const b = L.body, st = s.phase * 1.3, hop = s.walk * Math.abs(sin(st)) * 0.05, L4 = [[-1, 1, 0], [1, 1, 3.1], [-1, -1, 3.1], [1, -1, 0]];
-  for (const [x, z, p] of L4) B.joint(x * 0.13, 0.26, z * 0.2, sin(st + p) * 0.8 * s.walk, 0, 0, () => { B.box(0, -0.26, 0, 0.1, 0.28, 0.11, shade(b, -0.2)); });
+  const big = L.bulk ? 1.45 : 1, b = L.body, st = s.phase * 1.3, hop = s.walk * Math.abs(sin(st)) * 0.05, L4 = [[-1, 1, 0], [1, 1, 3.1], [-1, -1, 3.1], [1, -1, 0]];
+  for (const [x, z, p] of L4) B.joint(x * 0.13, 0.26, z * 0.2, sin(st + p) * 0.8 * s.walk, 0, 0, () => { B.box(0, -0.26, 0, 0.1 * big, 0.28, 0.11 * big, shade(b, -0.2)); });
   B.joint(0, 0.22 + hop, 0, -s.wind * 0.25 + s.swing * 0.3, 0, 0, () => {
-    B.box(0, 0, -0.03, 0.34, 0.3, 0.62, b, "leaf"); B.box(0, -0.03, -0.02, 0.28, 0.08, 0.54, L.belly, L.glow ? "lava" : "plain"); if (L.glow) for (let i = 0; i < 3; i++) B.hip(0, 0.28, -0.22 + i * 0.18, 0.1, 0.16, 0.12, L.glow, "glow");
+    B.box(0, 0, -0.03, 0.34 * big, 0.3 * (big > 1 ? 1.2 : 1), 0.62, b, "leaf"); if (L.bulk) { B.ball(0, 0.16, 0.08, 0.5, 0.36, 0.46, shade(b, 0.06), "leaf"); } if (L.collar) { B.box(0, 0.14, 0.27, 0.31, 0.24, 0.07, L.collar); B.box(0, 0.12, 0.31, 0.07, 0.07, 0.04, "#ffd34d", "metal"); } B.box(0, -0.03, -0.02, 0.28, 0.08, 0.54, L.belly, L.glow ? "lava" : "plain"); if (L.glow) for (let i = 0; i < 3; i++) B.hip(0, 0.28, -0.22 + i * 0.18, 0.1, 0.16, 0.12, L.glow, "glow");
     B.joint(0, 0.18, 0.3, s.wind * -0.3 + sin(s.t * 1.7 + s.seed) * 0.05, 0, 0, () => { B.box(0, 0, 0.08, 0.3, 0.28, 0.28, b, "leaf"); B.box(0, -0.01, 0.26, 0.17, 0.15, 0.18, L.belly); B.box(0, 0.1, 0.35, 0.08, 0.06, 0.04, "#241626"); for (const k of [-1, 1]) { B.box(k * 0.1, 0.16, 0.22, 0.05, 0.06, 0.03, L.glow ?? "#241626", L.glow ? "glow" : "plain"); L.ears === "round" ? B.ball(k * 0.14, 0.24, 0.02, 0.15, 0.15, 0.07, L.belly) : B.hip(k * 0.1, 0.26, 0.04, 0.1, 0.16, 0.08, b); if (L.tusks) B.hip(k * 0.09, 0.02, 0.33, 0.05, 0.16, 0.05, "#fff4de", "bone"); } });
     B.joint(0, 0.22, -0.33, (L.tail === "thin" ? 1.1 : 0.7) + sin(s.t * 5 + s.seed) * 0.15, sin(s.t * 6) * 0.3, 0, () => { if (L.tail === "thin") B.box(0, -0.34, 0, 0.04, 0.4, 0.04, L.belly); else if (L.tail === "flame") for (let i = 0; i < 3; i++) B.hip(0, -0.1 - i * 0.12, -0.04, 0.14, 0.2, 0.14, i ? "#ff7a2e" : "#ffd34d", "glow"); else if (L.tail === "bushy") B.box(0, -0.36, 0, 0.14, 0.38, 0.14, b, "leaf"); else B.box(0, -0.12, 0, 0.06, 0.14, 0.06, b); });
   });
@@ -162,7 +174,7 @@ function dragon(B, L, s) {
     B.joint(0, 0.28, 0.32, -0.5 - s.wind * 0.35 + s.swing * 0.5, 0, 0, () => { B.box(0, -0.06, 0.08, 0.26, 0.42, 0.26, L.body, "shingle"); B.box(0, -0.06, 0.2, 0.18, 0.4, 0.06, L.belly); B.joint(0, 0.38, 0.1, 0.55 + s.wind * 0.3, sin(s.t) * 0.12, 0, () => { B.box(0, 0, 0.02, 0.34, 0.27, 0.32, L.body, "shingle"); B.box(0, -0.02, 0.24, 0.24, 0.16, 0.28, L.body, "shingle"); B.box(0, -0.06, 0.2, 0.2, 0.06, 0.32, s.wind > 0.2 ? L.glow : L.belly, s.wind > 0.2 ? "glow" : "plain"); for (const k of [-1, 1]) { B.box(k * 0.15, 0.15, 0.16, 0.06, 0.07, 0.09, L.glow, "glow"); B.joint(k * 0.12, 0.24, -0.08, -0.9, 0, k * -0.25, () => B.cone(0, 0, 0, 0.11, 0.36, 0.11, L.horn, "bone")); B.box(k * 0.07, 0.12, 0.38, 0.05, 0.05, 0.03, "#2a1a1a"); } }); });
   });
 }
-export const RIGS = { biped, blob, quad, flyer, spider, ghost, golem, tree: treant, eye, serpent, dragon };
+export const RIGS = { biped, blob, quad, flyer, spider, ghost, golem, tree: treant, eye, serpent, dragon, cap, mimic, crab, kraken, turret };
 
 /** A look with every colour its rig needs: whatever the content left out is worked out from the body's colour. */
 const FULL = new WeakMap();

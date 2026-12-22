@@ -5,7 +5,8 @@ import { clamp, dist } from "../core/util.js";
 import { names } from "../packs/base/places.js";
 import { catalogue, centre, charge, footprint, grow, isOpen, priceTag, shopSlots, canReach, rescue } from "./town.js";
 import { heal, refreshHp } from "./combat.js";
-import { partySize, suit } from "./delve.js";
+import { callPet, partySize, suit } from "./delve.js";
+import { gearTier, putAway } from "./relics.js";
 
 const pickName = (sim) => `${sim.rng.pick(names.first)} ${sim.rng.pick(names.last)}`;
 const traitOf = (sim, a) => sim.reg.find("traits", a.trait)?.bonus ?? {};
@@ -31,7 +32,7 @@ export function arrive(sim, { cls = null, lvl = null, trait = null, name = null,
   const n = newAdventurer(sim, cls, lvl), p = at ?? sim.map.gate;
   const a = sim.newActor("adv", cls, p.x + sim.rng.range(-0.8, 0.8), p.z + sim.rng.range(-0.8, 0.8), { side: "town", lvl, name: name ?? n.name, trait: trait ?? n.trait, xp: 0, gold: Math.round(70 + lvl * 26 * sim.rng.range(0.7, 1.3)), mood: 62, energy: 90, gear: {}, potions: {}, spent: 0, tally: { kills: 0, runs: 0, bosses: 0, damage: 0, healed: 0, deaths: 0 }, since: S.time, task: null, thought: "Just arrived" });
   // veterans come with something in hand
-  for (const slot of ["weapon", "armor"]) { const it = sim.reg.all("items").filter((i) => i.slot === slot && i.tier <= Math.floor((lvl - 2) / 4)).sort((x, y) => y.tier - x.tier)[0]; if (it) a.gear[slot] = it.id; }
+  for (const slot of ["weapon", "armor"]) { const it = sim.reg.all("items").filter((i) => i.slot === slot && !i.relic && i.tier <= Math.floor((lvl - 2) / 4)).sort((x, y) => y.tier - x.tier)[0]; if (it) a.gear[slot] = it.id; }
   sim.addActor(a); sim.count("arrivals"); if (!at) { sim.fx("town", "spawn/respawn-beam", a, { scale: 0.9 }); sim.sfx("arrive", a); }
   return a;
 }
@@ -93,7 +94,7 @@ export function bestBuy(sim, a, b) {
   for (const it of catalogue(sim, b)) {
     if (!(b.stock[it.id] > 0) || priceTag(sim, it) > purse || (it.classes && !it.classes.includes(a.def))) continue; let s = 0;
     if (it.slot === "potion") { if (potionCount(a) >= potionsWanted(sim, a)) continue; s = 38 + it.tier * 2 + (potionCount(a) ? 0 : 16); }
-    else { const has = a.gear[it.slot] ? sim.reg.find("items", a.gear[it.slot])?.tier ?? 0 : 0; if (it.tier <= has) continue; s = (44 + (it.tier - has) * 9) * (traitOf(sim, a).gear ?? 1); }
+    else { const has = gearTier(sim, a, it.slot); if (it.tier <= has) continue; s = (44 + (it.tier - has) * 9) * (traitOf(sim, a).gear ?? 1); }
     if (!best || s > best.score) best = { item: it, score: s };
   }
   return best;
@@ -120,14 +121,14 @@ function choose(sim, a) {
 }
 /** What an adventurer would buy if only the town had it: shown as a hint to the mayor. */
 export function wishes(sim, a) {
-  const out = [], tier = (slot) => (a.gear[slot] ? sim.reg.find("items", a.gear[slot])?.tier ?? 0 : 0);
-  for (const [slot, label] of [["weapon", "arms"], ["armor", "armour"]]) { const next = sim.reg.all("items").filter((i) => i.slot === slot && i.tier === tier(slot) + 1)[0]; if (!next) continue; const shops = sim.S.buildings.filter((b) => shopSlots(sim.bdef(b)).includes(slot) && b.done && !b.ruined); if (!shops.length) out.push(`No one in town sells ${label}.`); else if (!shops.some((b) => b.level * 2 >= next.tier)) out.push(`Has outgrown the ${label} sold here.`); else if (a.gold < priceTag(sim, next)) out.push(`Is saving ${priceTag(sim, next)} gold for ${next.name.toLowerCase()}.`); else if (!shops.some((b) => b.stock[next.id] > 0)) out.push(`Would buy ${next.name.toLowerCase()}, but it is out of stock.`); }
+  const out = [], tier = (slot) => gearTier(sim, a, slot);
+  for (const [slot, label] of [["weapon", "arms"], ["armor", "armour"]]) { const next = sim.reg.all("items").filter((i) => i.slot === slot && !i.relic && i.tier === tier(slot) + 1)[0]; if (!next) continue; const shops = sim.S.buildings.filter((b) => shopSlots(sim.bdef(b)).includes(slot) && b.done && !b.ruined); if (!shops.length) out.push(`No one in town sells ${label}.`); else if (!shops.some((b) => b.level * 2 >= next.tier)) out.push(`Has outgrown the ${label} sold here.`); else if (a.gold < priceTag(sim, next)) out.push(`Is saving ${priceTag(sim, next)} gold for ${next.name.toLowerCase()}.`); else if (!shops.some((b) => b.stock[next.id] > 0)) out.push(`Would buy ${next.name.toLowerCase()}, but it is out of stock.`); }
   if (!openWith(sim, "fun").length && a.mood < 50) out.push("Wishes there were a tavern."); if (!openWith(sim, "rest").some((b) => !sim.bdef(b).fixed)) out.push("Is tired of sleeping in the yard."); return out;
 }
 function finishVisit(sim, a, b, s) {
   const k = grow(b.level), price = (s.price ?? 0) * (1 + 0.6 * (b.level - 1)) * (1 + a.lvl * 0.05), c = sim.doorOf(b);
   if (s.type === "shop") {
-    let n = 0; for (let i = 0; i < 4; i++) { const buy = bestBuy(sim, a, b); if (!buy || !charge(sim, a, b, buy.item.price, buy.item.slot)) break; b.stock[buy.item.id]--; n++; if (buy.item.slot === "potion") a.potions[buy.item.id] = (a.potions[buy.item.id] ?? 0) + 1; else { a.gear[buy.item.slot] = buy.item.id; refreshHp(sim, a); a.mood = Math.min(100, a.mood + 7); sim.say(a, null, buy.item.icon); if (buy.item.tier >= 3) sim.fx("town", "pickups/collect-burst", { x: c.x, y: 0.6, z: c.z }, { scale: 0.7 }); } }
+    let n = 0; for (let i = 0; i < 4; i++) { const buy = bestBuy(sim, a, b); if (!buy || !charge(sim, a, b, buy.item.price, buy.item.slot)) break; b.stock[buy.item.id]--; n++; if (buy.item.slot === "potion") a.potions[buy.item.id] = (a.potions[buy.item.id] ?? 0) + 1; else { putAway(sim, a, buy.item.slot); a.gear[buy.item.slot] = buy.item.id; refreshHp(sim, a); a.mood = Math.min(100, a.mood + 7); sim.say(a, null, buy.item.icon); if (buy.item.tier >= 3) sim.fx("town", "pickups/collect-burst", { x: c.x, y: 0.6, z: c.z }, { scale: 0.7 }); } }
     if (!n) a.mood = Math.max(0, a.mood - 2); return;
   }
   if (price > 0 && !charge(sim, a, b, price, s.type)) return;
@@ -139,7 +140,7 @@ const spotIn = (sim, b) => { const [w, d] = footprint(sim.bdef(b), b.rot); retur
 function adventurer(sim, a, dt) {
   if (a.zone !== "town") return; const S = sim.S, st = sim.defOf(a), speed = (st.speed ?? 1.7) * 0.82, raid = S.raid?.phase === "fight";
   a.energy = Math.max(0, a.energy - dt * 0.14); a.hp = Math.min(a.maxHp, a.hp + a.maxHp * 0.0035 * dt); a.mood = clamp(a.mood - dt * 0.035, 0, 100); a.moving = false; a.work = null;
-  if (raid && !a.fighting && a.hp > a.maxHp * 0.35 && a.task?.k !== "leave" && !(a.task?.phase === "do" && a.hp < a.maxHp * 0.6)) { leaveInside(sim, a); a.fighting = true; a.task = null; a.path = null; sim.say(a, null, "sword"); }
+  if (raid && !a.fighting && a.hp > a.maxHp * 0.35 && a.task?.k !== "leave" && !(a.task?.phase === "do" && a.hp < a.maxHp * 0.6)) { leaveInside(sim, a); a.fighting = true; a.task = null; a.path = null; callPet(sim, a); sim.say(a, null, "sword"); }
   if (a.fighting) { if (!raid || a.hp < a.maxHp * 0.18) { a.fighting = false; a.target = null; a.cast = null; a.path = null; } else return; }
   const T = a.task;
   if (!T) {
@@ -156,10 +157,11 @@ function adventurer(sim, a, dt) {
   if (T.phase === "go") {
     if (!sim.stride(a, speed, dt)) return;
     if (T.k === "leave") { sim.fx("town", "arcane/blink-out", a, { scale: 0.8 }); sim.count("left"); sim.removeActor(a); return; }
-    T.phase = "wait"; T.t = 0; if (T.k === "stroll") T.t = sim.rng.range(1.5, 5); return;
+    T.phase = "wait"; T.t = 0; if (T.k === "cup") { a.inside = sim.S.cup?.on?.b ?? null; a.busy = true; } if (T.k === "stroll") T.t = sim.rng.range(1.5, 5); return;
   }
   T.t += T.k === "stroll" ? -dt : dt;
   if (T.k === "stroll") { if (T.t <= 0) a.task = null; return; }
+  if (T.k === "cup") { if (!sim.S.cup?.on) { leaveInside(sim, a); a.task = null; a.busy = false; } return; } // arena.js calls them to the ring
   if (T.k === "muster") { if (T.t > 30) { a.task = null; a.pause = 1; } return; } // delve.js gathers those waiting
   const b = sim.building(T.b), s = b && sim.bdef(b).services?.[T.s]; if (!b || !s || !isOpen(sim, b)) { leaveInside(sim, a); a.task = null; a.busy = false; return; }
   if (T.phase === "wait") {

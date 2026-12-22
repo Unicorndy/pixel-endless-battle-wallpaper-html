@@ -29,20 +29,22 @@ To see the example pack in the game without changing anything: `node township/to
 
 | Field | Meaning |
 |---|---|
-| `rig` | the body: `biped blob quad flyer spider ghost golem tree eye serpent dragon` |
+| `rig` | the body: `biped blob quad flyer spider ghost golem tree eye serpent dragon cap mimic crab kraken turret` |
 | `look` | colours and options for that body (below); `size` 1 is a person |
 | `hp atk def` | at level 1. The dungeon's level scales them |
 | `speed` | tiles a second. `keep`: how far a ranged fighter stays away. `fly`: height off the ground |
 | `basic` | the ability used when nothing else is ready |
 | `abilities` | other abilities by id |
 | `xp gold` | for one kill at level 1 |
+| `gifts` | what it does by itself (see "Champions and gifts") |
+| `hidden` | `true`: never met as an enemy (a companion, a turret, a borrowed shape), so left out of the codex |
 
 It appears once a dungeon lists it: `mobs: [{ id: "crab", w: 4, from: 2 }]` (`w` how common, `from` first floor).
 
 **Looks.** Only `body` matters for most bodies; other colours are worked out if you leave them out.
-- `biped`: `cloth trim skin hair hat weapon offhand beard ears cape robe apron armor`. A colour may be a list, and each person gets one.
-  - Hats: `none bun cap straw helm hood wizard mitre horns feather wide wings top crown`
-  - Weapons: `sword dagger axe club mace hammer pick hoe staff cane spear scythe bow gun lute fists claws`
+- `biped`: `cloth trim skin hair hat weapon offhand beard ears cape robe apron armor coat tail fin`. A colour may be a list, and each person gets one.
+  - Hats: `none bun cap straw helm hood wizard mitre horns feather wide wings top crown tricorn skull antlers fur crest goggles long`
+  - Weapons: `sword dagger axe club mace warhammer wrench hammer pick hoe staff cane spear scythe bow gun lute fists claws`
 - Others: `body dark belly legs mark wing horn fin core eye glow` as the body has them. See the base pack for examples of each.
 
 ## A boss: `bosses`
@@ -50,6 +52,8 @@ It appears once a dungeon lists it: `mobs: [{ id: "crab", w: 4, from: 2 }]` (`w`
 As a monster, plus `title`, `enrage` (below this share of health it speeds up) and `music` (`regent frost plague serpent moth`; left out: the usual
 boss music). List it in a dungeon's `bosses`. With several, they take turns each time the dungeon is cleared. Give it `hp` of about 800 to 1,400
 and `atk` 17 to 26, then run `node township/tools/duel.mjs <dungeon>` to see how long the fight lasts and who wins.
+
+A boss is introduced from close by, with its name and `title` on the screen. Nothing needs to be set for that.
 
 ## An ability: `abilities`
 
@@ -62,12 +66,13 @@ bubble: { name: "Bubble burst", kind: "area", range: 3, radius: 1.4, cd: 8, wind
 - `when`: `{ hpBelow, allyBelow, foes }` limits when it is used.
 - `fx`: pixelfx effects from the repository's `docs/CATALOG.md`: `cast` on the caster, `travel` with the projectile, `hit` on each target, `area` once on the spot. An id, or `{ id, scale, y }`.
 - `sfx`: `slash thud clang bow gun fire ice zap holy dark boom roar bite heal`
-- `status`: `burn poison bleed frozen slow stun curse rage haste ward regen heroic`, for `t` seconds with chance `p`. New ones go in `statuses`.
+- `status`: `burn poison bleed frozen slow stun curse rage haste ward regen heroic charmed inked`, for `t` seconds with chance `p`. New ones go in `statuses`. A status with `form: "<mob>"` lends the fighter that mob's body and moves while it lasts (the druid's bear).
+- `summon`: `{ mob, n, life, max, near }`. `life`: seconds it stays. `max`: how many one caster may have. `near: "foes"` puts it among the enemies.
 
 ## An adventurer class: `classes`
 
 As a monster (always a `biped`), plus `role` (`front` or `back`), `rank` (the town rank that attracts them: 0 camp to 5 capital), `w` (how
-common), `icon`, and abilities that unlock by level: `[{ id: "ambush", lvl: 2 }]`. `traits` are the quirks individual adventurers have.
+common), `icon`, and abilities that unlock by level: `[{ id: "ambush", lvl: 2 }]`. `pet: "<mob>"` gives them a companion. `traits` are the quirks individual adventurers have.
 
 ## A villager: `villagers`
 
@@ -102,10 +107,12 @@ fishmonger: {
 
 **A shop sells every item of the slots it names**, whichever pack the item is from.
 
+Two buildings follow rules of their own: `shows: true` (relics nobody carries are on show, `js/sim/relics.js`) and `ring: true` (tournaments, `js/sim/arena.js`).
+
 **The look needs no modelling.** `kit`:
 - `walls`: `timber plank stone brick marble`. `roof`: `gable hip cone dome flat`. `h`: wall height. `sign`: an icon, carved in 3D
 - `props`: `chimney dormer awning lanterns barrels crates bench tables flowers woodpile forge anvil dummy pots steps banners board columns crystal`; some take a colour, `"awning:#e2474b"`
-- `base`, instead of a house: `hall temple tower watch farm market training lumber quarry herbs well lamp flowers oak bench fountain statue obelisk`
+- `base`, instead of a house: `hall temple tower watch farm market arena training lumber quarry herbs well lamp flowers oak bench fountain statue obelisk`
 - `parts` and `marks`: your own shapes, as in `models` below
 
 ## An item: `items`
@@ -114,6 +121,42 @@ fishmonger: {
 - Slots so far: `weapon armor charm potion`. **A new word makes a new slot**; adventurers wear one item in each. A shop must sell it.
 - Tiers go from 1 to 6. A shop of level n sells tiers up to 2n, so give each slot something at tier 1 or 2.
 - New materials go in `resources`: `{ name, icon, start, color }`. They need a source: a building's `produce` or a dungeon's `loot`.
+
+## A relic: `items` with `relic: true`
+
+```js
+old_claws_ring: { name: "Old Claw's Ring", slot: "charm", tier: 3, price: 900, relic: true, glow: true, boss: "oldclaw", atk: 6, def: 5,
+                  gifts: [{ on: "low", below: 0.35, cd: 30, status: { id: "ward", t: 5 } }], does: "Wards its owner when they are badly hurt.", icon: "fish", color: "#d9653f" }
+```
+- There is one of each in a town, and no shop sells it. `boss`: only that boss carries it. `from`: a dungeon, or a list. Neither: any dungeon that reaches level `lvl`.
+- `does` says in words what `gifts` do. `color` also lights whoever carries it.
+
+## Champions and gifts: `champions`
+
+`{ name, text, w, color, tint, size, mul: { hp, atk, def, speed, haste }, fx, gifts }`. **Any** monster can turn up as any champion, so one entry is a
+new version of every monster in the game. `tint` is how much of `color` it takes on.
+
+Monsters, champions and relics share `gifts`, a list of `{ on, p, cd, ... }`:
+
+| Part | Values |
+|---|---|
+| `on` | `hit` (they strike), `struck`, `kill`, `low` (health under `below`), `fight` (one begins), `die` |
+| `p`, `cd` | chance, seconds between |
+| what it does | `status: { id, t }`, `heal`, `leech`, `thorns` (shares), `use: "<ability>"`, `rise` (gets up again once), `split` (falls apart into smaller ones) |
+| `who` | `self foe party foes`, with `radius` |
+
+## A side room: `rooms`
+
+What a party may find between two fights. The top of `js/packs/base/rooms.js` lists every field.
+
+```js
+rockpool: { name: "Rock pool", icon: "fish", w: 2, dungeons: ["seacave"], things: [{ m: "barrel", x: 3, z: 0, s: 1.4 }], at: [2, 0], stay: 1.2,
+            outcomes: [{ w: 3, res: { pearls: 4 }, sfx: "coin", tone: "good", text: "{hero} came back with pearls" }, { w: 1, foe: { id: "crab", n: 2 }, tone: "bad", text: "{hero} was not alone in there" }] }
+```
+- `w` how often, `from` the first floor, `max` in one run, `dungeons` only in these.
+- `things`: models standing there; the first is what the room is about. `foes`: a fight first. `npc`: somebody is there.
+- One of `outcomes` is picked by weight. `skill: { classes, p }` with an outcome marked `skill: true`: those classes do better.
+- To see it at once: "Looking at it", near the end.
 
 ## A dungeon: `dungeons`
 
@@ -126,7 +169,7 @@ seacave: {
 ```
 - `levels`: monsters on the first and last floor. `chart`: what opening it takes (left out: open from the start; also `bosses: 3`). `pace`: threat a day
 - `at`: where it lies in existing towns. 0 degrees is lower right, 90 lower left. Keep `r` at 22 or more and 30 degrees or so from the others and from the gate (52)
-- `theme`: a room style from `themes`, or your own: colours, torch light, and `props` scattered along the walls (names of `models`)
+- `theme`: a room style from `themes`, or your own: colours, torch light, and `props` scattered along the walls (names of `models`). `lava`, `water` or `floating` change what lies round the floor; `fx` is an effect that keeps coming up from it
 - `entrance`: a model
 
 ## A town: `towns`
@@ -159,6 +202,7 @@ scenes: { oldclaw_wakes: { on: "boss", when: { boss: "oldclaw" }, key: true, lin
 ```
 
 - **A new face:** draw a sheet as `art/README.md` says, save it as `art/sheets/mudge.png`, run `python3 township/tools/portraits.py`, and use `portraits.mudge`. `face` is the middle of the face in the portrait, in units: a portrait is about 160 units wide and 200 high (the `w` and `h` the tool prints), whatever its number of pixels.
+- `act.do`, the button under a line: `goal goals panel build road walk move raid cup watch sound`.
 - `voice`: `talkHigh talkMid talkLow talkPip`. Moods: `calm glad alarm`. `small: true` stands in the middle of the title screen.
 - A scene is told when its moment `on` comes and everything in `when` matches, once in each town unless `again: true`. The first scene in the list that fits wins, so put the particular before the general.
 
@@ -169,12 +213,21 @@ scenes: { oldclaw_wakes: { on: "boss", when: { boss: "oldclaw" }, key: true, lin
 | `run`, `run:lost` / `boss`, `run:cleared` | `d` / `boss` |
 | `fallen` | `by`: `temple luck grave` |
 | `rank`, `rank:ready` | `rank` |
+| `champion`, `champion:beaten` | `champ foe d` |
+| `room:<id>`, `ask` (a party asks what to do), `relic`, `relic:kept` | |
+| `cup:call`, `cup:won` | |
 | `sale`, `letter`, `hungry`, `perk`, `tip` (one a day) | `silent` (sound is off) |
-| `help:build`, `help:heroes`, `help:dungeons`, `help:town`, `help:mayor` | asked for with the face on that panel |
+| `help:build`, `help:heroes`, `help:dungeons`, `help:town`, `help:mayor`, `help:museum`, `help:arena` | asked for with the face on that panel |
 
-- `lines` are told in order; `any: [[...], [...]]` picks one version. At most 215 letters a line. Words filled in: `{mayor} {town} {dungeon} {boss} {title} {hero} {rank} {n}`. `touch` is the wording for fingers.
+- `lines` are told in order; `any: [[...], [...]]` picks one version. At most 215 letters a line. Words filled in: `{mayor} {town} {dungeon} {boss} {title} {hero} {rank} {n} {item} {champ} {foe}`. `touch` is the wording for fingers.
 - `hold: true` stops the clock until it is read (use it rarely). `key: true` is told even to players who chose "Main moments".
-- `act.do`: `goal goals panel build road raid watch sound`, with `id` where it needs one. `then`: a scene to follow.
+- `act.do`: `goal goals panel build road raid watch cup sound`, with `id` where it needs one. `then`: a scene to follow.
+
+## Looking at it
+
+`node township/tools/moments.mjs <folder>` writes saves in the middle of something: `treasure trap shrine rescue pedlar den champions boss kraken ask town cup`. Then
+`node township/tools/shots.mjs <pictures> <folder>/den.json 1280x720 'name:G.watch("run1"); run(2)'` takes a picture. For a new room or boss, add a line to `moments` in that file:
+`rockpool: room("rockpool", "seacave", OLD, 9)`.
 
 ## Something no field can do
 
@@ -185,5 +238,7 @@ New *behaviour* (a new kind of ability, service or check) is a small addition to
 | kind of ability | `land()` in `js/sim/combat.js` |
 | service in a building | `choose()` and `finishVisit()` in `js/sim/people.js` |
 | goal check, letter effect, power effect | `js/sim/progress.js` |
-| body | a function in `RIGS`, `js/render/rigs.js` |
+| body | a function in `RIGS`, `js/render/rigs.js` (or `creatures.js` for the odd ones) |
+| what a gift can do | `spark()` in `js/sim/combat.js` |
+| what a side room can do | `resolve()` in `js/sim/delve.js` |
 | kind of content | `KINDS` in `js/core/registry.js` |

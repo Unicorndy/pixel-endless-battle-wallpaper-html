@@ -108,10 +108,10 @@ void main(){
 export const SCREEN_VS = `precision highp float; out vec2 v_uv; void main(){ vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.); v_uv=p*.5+.5; gl_Position=vec4(p,0.,1.); }`;
 
 export const LIGHT_FS = `${COMMON}
-in vec2 v_uv; out vec4 o;
+in vec2 v_uv; layout(location=0) out vec4 o;
 uniform sampler2D u_col, u_nor, u_dep, u_shore; uniform highp sampler2DShadow u_sh; uniform mat4 u_shvp;
 uniform vec3 u_pos, u_right, u_up, u_fwd, u_sun, u_sunCol, u_skyCol, u_groundCol, u_bg1, u_bg2, u_cloud, u_water, u_deep; uniform vec2 u_half, u_res; uniform float u_depth, u_time, u_ppu, u_night, u_cloudy, u_waterY, u_mapN, u_hasWater, u_freeze, u_void, u_outline, u_island;
-uniform int u_lights; uniform vec4 u_lp[40]; uniform vec4 u_lc[40]; uniform vec4 u_ring; uniform vec3 u_ringCol; uniform float u_claim, u_grid, u_bare;
+uniform int u_lights; uniform vec4 u_lp[40]; uniform vec4 u_lc[40]; uniform vec4 u_ring; uniform vec3 u_ringCol; uniform float u_claim, u_grid, u_bare; layout(location=1) out vec4 o_glow;
 float dep(vec2 uv){ return (texture(u_dep,uv).r*2.-1.)*u_depth; }
 vec3 at(vec2 uv,float d){ vec2 q=uv*2.-1.; return u_pos+u_right*q.x*u_half.x+u_up*q.y*u_half.y+u_fwd*d; }
 float cloudShade(vec2 p){ return smoothstep(.52,.6,fbm(p*.055+vec2(u_time*.012,u_time*.007))); }
@@ -153,23 +153,26 @@ void main(){
   }
   // whatever is picked out has a bright rim
   float me=nn.a; if(me<.5){ for(int i=0;i<4;i++){ vec2 o2=i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0,-1); vec4 m=texture(u_nor,v_uv+o2*tx); if(m.a>.5&&texture(u_dep,v_uv+o2*tx).r<1.) { c=vec3(1.,.96,.72); } } }
-  o=u_bare>.5&&none&&c!=vec3(1.,.96,.72)? vec4(0.) : vec4(c,1.);
+  o=u_bare>.5&&none&&c!=vec3(1.,.96,.72)? vec4(0.) : vec4(c,1.); o_glow=none||wet||(nn.a>.2&&nn.a<.4)? vec4(0.) : vec4(c*glow*glow,0.);
 }`;
+/** Light that spills over: what glows (kept beside the picture while it is drawn), softened at half the size. u_dir: one step, in texture units. */
+export const BLUR_FS = `precision highp float; in vec2 v_uv; out vec4 o; uniform sampler2D u_img; uniform vec2 u_dir;
+void main(){ vec3 c=texture(u_img,v_uv).rgb*.2; for(int i=1;i<6;i++){ float f=float(i), w=exp(-f*f*.09)*.185; c+=(texture(u_img,v_uv+u_dir*f*1.35).rgb+texture(u_img,v_uv-u_dir*f*1.35).rgb)*w; } o=vec4(c,1.); }`;
 
 /** pixelfx pictures standing in the world, a texture layer each, facing the viewer. */
 export const FX_VS = `precision highp float;
 layout(location=0) in vec4 i_at; layout(location=1) in vec4 i_box; layout(location=2) in vec4 i_uv; layout(location=3) in vec4 i_more;
 uniform mat4 u_vp; uniform vec2 u_res; uniform float u_depth; out vec3 v_uv; out float v_a; out vec2 v_texel;
 void main(){ vec2 q=vec2(gl_VertexID&1,(gl_VertexID>>1)&1); vec4 p=u_vp*vec4(i_at.xyz,1.); vec2 o=(p.xy*.5+.5)*u_res; o=floor(o+.5); o+=vec2(mix(i_box.x,i_box.z,q.x),mix(i_box.y,i_box.w,q.y)); vec2 u=vec2(i_more.x>.5?1.-q.x:q.x,1.-q.y); v_uv=vec3(u*i_uv.xy,i_uv.z); v_a=i_more.y; v_texel=vec2(i_uv.w); gl_Position=vec4(o/u_res*2.-1.,p.z-i_at.w/u_depth,1.); }`;
-export const FX_FS = `precision highp float; precision highp sampler2DArray; in vec3 v_uv; in float v_a; in vec2 v_texel; out vec4 o; uniform sampler2DArray u_fx;
-void main(){ vec4 c; if(v_texel.x>1.3){ vec2 s=vec2(.25*v_texel.x)/vec2(textureSize(u_fx,0).xy); c=(texture(u_fx,v_uv+vec3(s,0.))+texture(u_fx,v_uv+vec3(-s,0.))+texture(u_fx,v_uv+vec3(s.x,-s.y,0.))+texture(u_fx,v_uv+vec3(-s.x,s.y,0.)))*.25; } else c=texture(u_fx,v_uv); if(c.a+c.r+c.g+c.b<.02) discard; o=c*v_a; }`;
+export const FX_FS = `precision highp float; precision highp sampler2DArray; in vec3 v_uv; in float v_a; in vec2 v_texel; layout(location=0) out vec4 o; layout(location=1) out vec4 o_glow; uniform sampler2DArray u_fx;
+void main(){ vec4 c; if(v_texel.x>1.3){ vec2 s=vec2(.25*v_texel.x)/vec2(textureSize(u_fx,0).xy); c=(texture(u_fx,v_uv+vec3(s,0.))+texture(u_fx,v_uv+vec3(-s,0.))+texture(u_fx,v_uv+vec3(s.x,-s.y,0.))+texture(u_fx,v_uv+vec3(-s.x,s.y,0.)))*.25; } else c=texture(u_fx,v_uv); if(c.a+c.r+c.g+c.b<.02) discard; o=c*v_a; float hue=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)); /* smoke and dust are grey and give no light; magic is coloured, or pure light with nothing behind it */ o_glow=vec4(c.rgb*clamp(hue*1.1+(1.-c.a)*.9,0.,1.)*.75,c.a*.8)*v_a; }`;
 
 export const FINAL_FS = `${COMMON}
-in vec2 v_uv; out vec4 o; uniform sampler2D u_img; uniform vec2 u_res, u_frac, u_out; uniform float u_scale, u_time, u_rain, u_snowing, u_fog, u_flash, u_fade, u_night, u_vig; uniform vec3 u_fogCol; uniform vec2 u_scroll;
+in vec2 v_uv; out vec4 o; uniform sampler2D u_img, u_soft; uniform float u_glow; uniform vec2 u_res, u_frac, u_out; uniform float u_scale, u_time, u_rain, u_snowing, u_fog, u_flash, u_fade, u_night, u_vig; uniform vec3 u_fogCol; uniform vec2 u_scroll;
 void main(){
   vec2 a=(v_uv*u_out)/u_scale+u_frac; vec2 px=floor(a); vec3 c=texelFetch(u_img,ivec2(clamp(px,vec2(0.),u_res-1.)),0).rgb;
-  // a little bleed from bright pixels, so lamps and magic feel hot
-  vec3 g=vec3(0.); for(int i=0;i<8;i++){ float an=float(i)*.785; vec2 q=px+vec2(cos(an),sin(an))*(i%2==0?2.:4.); vec3 s=texelFetch(u_img,ivec2(clamp(q,vec2(0.),u_res-1.)),0).rgb; g+=max(s-.8,0.); } c+=g*(.05+.1*u_night);
+  // the light around lamps, lava and magic, one step to an art pixel like everything else
+  if(u_glow>0.){ vec3 g=texture(u_soft,(px+.5)/u_res).rgb*u_glow; c+=g*(1.-min(c,vec3(1.))*.55); }
   vec2 w=px+u_scroll;
   if(u_rain>0.){ for(int i=0;i<2;i++){ float s=1.+float(i)*.6; vec2 q=vec2(w.x+w.y*-.22,w.y+floor(u_time*330.*s)); float col=floor(q.x/(5.+float(i)*4.)); float y=q.y+h21(vec2(col,float(i)))*190.; float r=h21(vec2(col,floor(y/46.)+float(i)*7.)); if(r<u_rain*.42&&mod(y,46.)<9.*s&&mod(q.x,5.+float(i)*4.)<1.) c=mix(c,vec3(.72,.84,1.),.34); } }
   if(u_snowing>0.){ for(int i=0;i<3;i++){ float s=1.+float(i)*.5, z=13.+float(i)*6.; vec2 q=vec2(w.x+sin(u_time*.7+w.y*.02+float(i))*5.,w.y+u_time*26.*s); vec2 id=floor(q/z), f=mod(q,z); vec2 r=vec2(h21(id+float(i)*3.),h21(id+9.+float(i)))*(z-3.); if(h21(id+4.)<u_snowing*.7&&f.x>=floor(r.x)&&f.x<floor(r.x)+(i==2?2.:1.)&&f.y>=floor(r.y)&&f.y<floor(r.y)+(i==2?2.:1.)) c=mix(c,vec3(1.),.88); } }

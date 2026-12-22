@@ -17,18 +17,20 @@ Endless Battle came first. Endless Township is its playable successor and shares
 
 ![The town of Fernvale at night, with a small live picture of a party fighting a boss](township/screenshots/town.png)
 
-You are the mayor of a village on a floating island with six dungeons around it. Adventurers come for the dungeons, and they need beds, swords and potions. Build the shops, tax the trade, and grow the village into a city.
+You are the mayor of a village on a floating island with seven dungeons around it. Adventurers come for the dungeons, and they need beds, swords and potions. Build the shops, tax the trade, and grow the village into a city.
 
-- **Build a town** seen from above at an angle, in 3D pixel art: 26 buildings, with villagers who staff them and pay house tax.
-- **Live off adventurers.** 11 classes rest, shop and train in town, then form parties and go into the dungeons by themselves.
+- **Build a town** seen from above at an angle, in 3D pixel art: 28 buildings, with villagers who staff them and pay house tax.
+- **Live off adventurers.** 15 classes rest, shop and train in town, then form parties and go into the dungeons by themselves.
 - **Watch the fights** in a small live picture over the town, or full size with every hero's actions, damage and health.
-- **Beat bosses to grow.** 26 monsters and 9 bosses. Dungeons that nobody visits send raids against the town.
+- **Beat bosses to grow.** 33 monsters and 10 bosses, any monster also as one of 6 kinds of champion. Dungeons that nobody visits send raids against the town.
+- **Every trip is different.** Treasure, traps, shrines, lost travellers, a pedlar and champions' dens lie between the fights, and a party may ask you whether to push on, rest or turn back.
+- **Relics, a museum and an arena.** 21 named weapons, armours and charms with powers of their own. Show them to visitors, or lend them to a hero. Tournaments fill the ring in the middle of town.
 - **Saved games:** as many as you like, a quick save, and the start of each of the last four days kept automatically.
 - **People who explain it.** Elowen the steward, Captain Rowan, Sable, Lucian, Liora and Pip come up to tell you about goals, raids, dungeons and shops, in portraits with three moods each. They can be asked again, or silenced.
 - **Raids.** Raiders come every few days, and every third raid has a warlord. Call them out yourself for a bigger prize.
 - **Easy to add to.** Monsters, bosses, shops, villagers, adventurers, items, dungeons, towns and what people say are plain data: see [township/docs/CONTENT.md](township/docs/CONTENT.md).
 
-It needs a browser with WebGL 2, which any recent Chrome, Edge, Firefox or Safari has. The main keys: **B** build, **G** roads, **H** heroes, **J** dungeons, **T** town, **M** mayor, **V** watch a fight, **K** quick save, **L** saved games, **Space** pause. On a touch screen everything can be done with fingers: drag to look around, pinch to zoom, twist two fingers to turn the map, hold the ground to walk the mayor. The full list is in [its guide](township/README.md#controls).
+It needs a browser with WebGL 2, which any recent Chrome, Edge, Firefox or Safari has. The main keys: **B** build, **G** roads, **H** heroes, **J** dungeons, **T** town, **M** mayor, **F** find and walk the mayor, **X** rearrange the town, **V** watch a fight, **K** quick save, **L** saved games, **Space** pause. On a touch screen everything can be done with fingers: drag to look around, pinch to zoom, twist two fingers to turn the map, tap the ground to walk the mayor. The full list is in [its guide](township/README.md#controls).
 
 Saves stay in the browser you play in, so clearing its data deletes them. It has been tested in Chromium only, at desktop and phone sizes; not yet in Firefox or Safari, or on a real phone.
 
