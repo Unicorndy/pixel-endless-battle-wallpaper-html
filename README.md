@@ -6,7 +6,8 @@ Two pixel-art games made with [PixelFX](https://github.com/patch-gg/pixelfx). Ea
 | --- | --- | --- |
 | What it is | A town-building RPG that you **play** | An animated wallpaper that you **watch** |
 | You are | the mayor | the audience |
-| Open | `Endless Township.html` | `Endless Battle.html` |
+| Play online | [Endless Township](https://unicorndy.github.io/pixel-endless-battle-wallpaper-html/Endless%20Township.html) | [Endless Battle](https://unicorndy.github.io/pixel-endless-battle-wallpaper-html/) |
+| Or download | `Endless Township.html` | `Endless Battle.html` |
 | Source | [`township/`](township/) | [`wallpaper/`](wallpaper/) |
 | Guide | [township/README.md](township/README.md) | [wallpaper/README.md](wallpaper/README.md) |
 
@@ -43,13 +44,13 @@ Download and open `Endless Battle.html` in a modern browser. Music and sound eff
 
 #### Publish on GitHub Pages
 
-1. Create a GitHub repository and upload `Endless Battle.html` as **`index.html`** at the repository root. Upload this `README.md` as well; retain the relevant `LICENSE` and `NOTICE.md` files for attribution.
+1. Create a GitHub repository and upload `Endless Battle.html` as **`index.html`** at the repository root. Upload this `README.md` as well; retain `src/LICENSE` and `NOTICE.md` for attribution.
 2. In the repository, open **Settings → Pages**. Under **Build and deployment**, choose **Deploy from a branch**, select the branch containing `index.html`, and choose `/ (root)`.
 3. Save and wait for deployment. For a typical project repository, the site will be available at `https://<username>.github.io/<repository>/`. GitHub displays the actual URL on the Pages settings screen.
 
 To offer both games, upload `Endless Township.html` beside it; it is then at `https://<username>.github.io/<repository>/Endless%20Township.html`.
 
-The HTML is self-contained: you do not need to upload the source folders for the wallpaper to run. Upload them if you also want visitors to browse, build, or modify the source. No live demo URL is included until the site is deployed.
+The HTML is self-contained: you do not need to upload the source folders for the wallpaper to run. Upload them if you also want visitors to browse, build, or modify the source. This repository's own site is <https://unicorndy.github.io/pixel-endless-battle-wallpaper-html/>; its `index.html` is a copy of `Endless Battle.html`.
 
 ### Features
 
@@ -127,7 +128,8 @@ Its development sequence was broadly: build the autonomous duel and procedural s
 
 ```text
 Endless Township.html     Endless Township, built: open it to play
-Endless Battle.html       Endless Battle, built: open it to watch; publish a copy as index.html
+Endless Battle.html       Endless Battle, built: open it to watch
+index.html                The live site: a copy of Endless Battle.html
 township/                 Township source, tests, build tools and guides
   js/sim/                 The town, its people, dungeons and fights
   js/packs/               Content: monsters, shops, heroes, towns...
@@ -140,12 +142,14 @@ wallpaper/                Wallpaper source, tests and build tools
   js/audio/               Music and sound synthesis (Township uses it too)
   tests/                  Automated tests
   tools/                  Standalone builder and browser checks
-src/                      PixelFX source modules
-LICENSE, NOTICE.md        License and attribution information
+src/                      PixelFX source modules, with PixelFX's own license
+tools/, docs/             PixelFX's tools, effect catalog and authoring guide
+LICENSE                   This repository's license
+src/LICENSE, NOTICE.md    PixelFX's MIT license and attributions
 ```
 
 The more detailed [Endless Battle](wallpaper/README.md) guide is available when the source is included, but parts of its boss and browser-check documentation describe an earlier two-boss version and may be out of date.
 
 ## Credits and license
 
-Built using [patch-gg/pixelfx](https://github.com/patch-gg/pixelfx). See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md) for license terms and third-party attribution. Preserve those notices when redistributing the build.
+Built using [patch-gg/pixelfx](https://github.com/patch-gg/pixelfx). This repository's license is [LICENSE](LICENSE). PixelFX, in `src/`, `tools/` and `docs/`, is under its own MIT license: see [src/LICENSE](src/LICENSE) and [NOTICE.md](NOTICE.md). Preserve those notices when redistributing the build.

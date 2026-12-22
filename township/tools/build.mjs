@@ -12,7 +12,7 @@ const withExample = { name: "example", setup(b) { b.onLoad({ filter: /packs[\\/]
 
 /** The page as text; nothing is written. */
 export async function buildPage({ minify = true, example = false } = {}) {
-  const html = await load("township/index.html"), css = await load("township/style.css"), legal = `Contains pixelfx.\n${await load("LICENSE")}\n${await load("NOTICE.md")}`.replace(/--/g, "- -");
+  const html = await load("township/index.html"), css = await load("township/style.css"), legal = `Contains pixelfx.\n${await load("src/LICENSE")}\n${await load("NOTICE.md")}`.replace(/--/g, "- -");
   const out = await build({ entryPoints: [resolve(here, "js/app.js")], bundle: true, write: false, format: "iife", platform: "browser", target: ["es2022"], minify, metafile: true, legalComments: "inline", plugins: example ? [withExample] : [] });
   const outside = Object.values(out.metafile.outputs).flatMap((o) => o.imports).filter((i) => i.external); if (outside.length) throw new Error(`These imports would be fetched: ${JSON.stringify(outside)}`);
   const script = out.outputFiles[0].text.replace(/<\/script/gi, "<\\/script"), link = '<link rel="stylesheet" href="./style.css">', entry = '<script type="module" src="./js/app.js"></script>'; for (const t of [link, entry]) if (!html.includes(t)) throw new Error(`index.html no longer holds ${t}`);

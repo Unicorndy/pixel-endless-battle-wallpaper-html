@@ -37,8 +37,10 @@ key needs a touch way too**: add both, and a line in that check (`byTouch` in `t
 
 Built file: `Endless Township.html` in the repository root.
 
-In git: both games are on the local branch `endless-township`, not pushed. `origin` is the pixelfx authors' own repository, so push to one of
-the user's. The older `Endless Fighting Wallpaper*.html` files, the request notes and `README-GITHUB.md` are left out of git on purpose.
+In git: `main` of https://github.com/Unicorndy/pixel-endless-battle-wallpaper-html, which is **public** and is also a live site (https://unicorndy.github.io/pixel-endless-battle-wallpaper-html/).
+`index.html` there is Endless Battle; keep it, or the site's front page goes. Rules for that repository: commit with the owner's GitHub no-reply
+address, never their email; leave out pixelfx's gallery, its font and its `.github` workflow, which would replace the live site with pixelfx's
+gallery. `LICENSE` is the owner's; pixelfx's is `src/LICENSE`, and the builds read that one.
 
 The user's private copy online: (the link is in the owner's own notes) (only they can open it). To update it, publish the
 built file as `index.html` to that same artifact, not a new one. It declares the capabilities `db` and `user` (for saves); keep both, or the

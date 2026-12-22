@@ -15,7 +15,7 @@ const load = async p => readFile(resolve(root, p), 'utf8');
 export async function buildStandalone() {
   const html = await load('wallpaper/index.html');
   const css = await load('wallpaper/style.css');
-  const license = await load('LICENSE');
+  const license = await load('src/LICENSE');
   const notice = await load('NOTICE.md');
   const result = await build({ entryPoints: [resolve(root, 'wallpaper/js/app.js')], bundle: true, write: false, format: 'iife', platform: 'browser', target: ['es2020'], minify: true, metafile: true, legalComments: 'inline' });
   const external = Object.values(result.metafile.outputs).flatMap(x => x.imports).filter(x => x.external);
