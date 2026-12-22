@@ -13,13 +13,14 @@ function update(el, v) {
   for (const k in was.props) if (!(k in v.props) && k !== "key" && k !== "class") k.startsWith("on") ? (el.__h[k] = null) : k === "disabled" || k === "checked" ? (el[k] = false) : k === "style" ? (el.style.cssText = "") : el.removeAttribute(k);
   for (const k in v.props) if (k !== "key" && k !== "class" && k !== "value") setProp(el, k, v.props[k], was.props[k]); patch(el, v.kids); if ("value" in v.props) setProp(el, "value", v.props.value, was.props.value); el.__v = { tag: v.tag, props: v.props, key: v.props.key, cls };
 }
-/** Make el's children match the list. Children with the same key (or, lacking keys, the same place and tag) are kept. */
+/** Make el's children match the list. Children with the same key (or, lacking keys, the same place and tag) are kept.
+ *  What has gone is taken out first, so what stays is not moved: moving a panel in the page would throw its scrolling back to the top. */
 export function patch(el, kids) {
   const old = [...el.childNodes], byKey = new Map(); for (const n of old) if (n.__v?.key !== undefined) byKey.set(n.__v.key, n); let i = 0; const used = new Set();
-  for (const v of kids) {
+  const next = kids.map((v) => {
     let n = null; if (typeof v !== "string" && v.props.key !== undefined) n = byKey.get(v.props.key); else { while (i < old.length && (used.has(old[i]) || old[i].__v?.key !== undefined)) i++; n = old[i]; }
     const fits = n && !used.has(n) && (typeof v === "string" ? n.nodeType === 3 : n.__v?.tag === v.tag); if (!fits) n = make(v); else if (typeof v === "string") { if (n.data !== v) n.data = v; } else update(n, v); used.add(n); if (!(typeof v !== "string" && v.props.key !== undefined) && fits) i++;
-    const at = el.childNodes[used.size - 1]; if (at !== n) el.insertBefore(n, at ?? null);
-  }
-  while (el.childNodes.length > kids.length) el.lastChild.remove();
+    return n;
+  });
+  for (const n of old) if (!used.has(n)) n.remove(); next.forEach((n, at) => { if (el.childNodes[at] !== n) el.insertBefore(n, el.childNodes[at] ?? null); });
 }

@@ -70,7 +70,7 @@ Sound is off until you turn it on (top right). The menu also has plain lettering
 ```
 node township/tools/build.mjs            # writes "Endless Township.html"
 node --test township/tests/              # content, rules, saves, long games, build (about 10 s)
-node township/tools/check.mjs            # plays the built page in a real browser (about 25 s)
+node township/tools/check.mjs            # plays the built page in a real browser (about 40 s)
 ```
 
 Special effects are pixelfx (this repository). Its licence travels inside the built file.
