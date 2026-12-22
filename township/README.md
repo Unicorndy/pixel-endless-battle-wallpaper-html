@@ -35,9 +35,29 @@ Press **L** (or the disk button, top right) for your saved games.
 2. **Shops** turn ore, timber, herbs and essence into goods. A shop at level 1 sells goods of tiers 1 and 2, at level 2 up to tier 4, at level 3 up to tier 6.
 3. **Adventurers** rest, shop, drink and train as they please, then gather at a dungeon and go in.
 4. **You earn** from every sale, from sales tax, from a toll on what they bring out of dungeons, and from house tax. High taxes make people leave.
-5. **Threat** builds in dungeons nobody visits. At 100% they raid the town. A bounty (needs a guild) draws adventurers to a dungeon.
+5. **Raiders** come every few days, the first on day 4. The guard sees them coming most of a day ahead. **Threat** builds in dungeons nobody visits: it decides where raiders come from and how many, and 100% brings them early. Clearing rooms lowers it, and a bounty (needs a guild) draws adventurers to a dungeon. Every third raid is a **great raid**, led by a warlord. "Call them out" in Dungeons starts a raid at once and pays half as much again. Those who fall defending the town are always carried home.
 6. **Bosses** wait on the last floor. A town needs different bosses beaten to rise in rank: camp, hamlet, village, town, city, capital.
 7. **The mayor** gains levels, buys perks, answers letters, and has powers (rally, healing rain, judgement, festival, meteor) that work in town and in a dungeon you are watching.
+
+## The people who explain things
+
+| Who | About |
+|---|---|
+| Elowen, your steward | first steps, goals, ranks |
+| Captain Rowan | raids |
+| Sable, the guildmaster | dungeons, bosses, adventurers |
+| Lucian, a merchant | shops, taxes |
+| Liora, of the temple | the fallen, and making the town lovely |
+| Pip, the mascot | small advice, about once a day |
+
+- They come up when something happens: a goal met, raiders sighted, a boss awake, a new rank. Their button takes you there.
+- Press a **face** to ask: the one beside Goals goes through your goals, the one on a panel explains that panel.
+- The game waits only for the welcome and the first raid. Everything else goes away by itself. Tap the box (or Enter) to go on, the cross (or Esc) to skip.
+- Menu, "Characters": everything, main moments only, or never. "Tell me again" starts the lessons over.
+
+## Music
+
+By day the town plays "Coin and Clover" and "Hammer and Banner" in turn, and "Moonlit Revel" at night. Raiders sighted, raids, great raids, dungeons and bosses each have their own. Extra drums join in when much is going on.
 
 ## Controls
 
@@ -71,8 +91,8 @@ Sound is off until you turn it on (top right). The menu also has plain lettering
 
 ```
 node township/tools/build.mjs            # writes "Endless Township.html"
-node --test township/tests/              # content, rules, saves, long games, build (about 10 s)
-node township/tools/check.mjs            # plays the built page in a real browser (about a minute)
+node --test township/tests/              # content, rules, saves, what people say, music, long games, build (about 10 s)
+node township/tools/check.mjs            # plays the built page in a real browser (about two minutes)
 ```
 
-Special effects are pixelfx (this repository). Its licence travels inside the built file.
+Special effects are pixelfx (this repository). Its licence travels inside the built file. The characters were drawn with OpenAI's image generator through Codex: see [art/README.md](art/README.md).

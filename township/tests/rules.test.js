@@ -47,3 +47,16 @@ test("turning the view by hand settles on a quarter turn, either way", () => {
   assert.equal(end(0.2), 0); assert.equal(end(-0.2), 0); assert.equal(end(0.6), 1); assert.equal(end(-0.6), -1); assert.equal(end(Q * 2.1), 2); assert.equal(end(-Q * 3), -3);
   c.wantYaw = y; const at = () => { for (let i = 0; i < 200; i++) c.update(0.05); const o = c.project(0, 0, 0), p = c.project(3, 0, 0); return Math.atan2(p.y - o.y, p.x - o.x); }, a = at(); c.turn(1); const b = at(); assert.ok(Math.sin(b - a) > 0, "1 turns the picture clockwise");
 });
+test("raiders come by the fourth day, and three times in the first dozen, whatever the parties do", { timeout: 60000 }, () => {
+  for (const town of ["fernvale", "highfrost", "sunmere"]) {
+    const sim = fresh({ town, seed: 5 }), seen = []; for (let s = 0; s < 1400; s++) { for (let i = 0; i < 10; i++) sim.tick(0.1); for (const D of Object.values(sim.S.dungeons)) D.threat = 0; /* as if parties cleared rooms all day long */ for (const e of sim.drain()) if (e.k === "raid") seen.push([e.phase, sim.day, e.first, e.great]); }
+    const warned = seen.filter((e) => e[0] === "warn"); assert.ok(warned.length >= 3, `${town}: only ${warned.length} raids in ${sim.day} days`); assert.ok(warned[0][1] <= 4, `${town}: the first raid came on day ${warned[0][1]}`); assert.equal(warned[0][2], true); assert.deepEqual(warned.slice(0, 3).map((e) => !!e[3]), [false, false, true]);
+    assert.equal(seen[0][0], "soon", "nobody saw them coming"); assert.equal(seen.filter((e) => e[0] === "soon").length, seen.filter((e) => e[0] === "warn").length + (seen.at(-1)[0] === "soon" ? 1 : 0)); sane(sim);
+  }
+});
+test("raiders can be called out, not twice in a row, and beating them pays more and counts", { timeout: 20000 }, () => {
+  const sim = fresh(); assert.match(sim.callRaid("rift").why, /Chart it/); for (const a of sim.adventurers()) a.lvl = 9; assert.ok(sim.callRaid("burrow").ok); assert.match(sim.callRaid("burrow").why, /already on/); assert.equal(sim.S.raid.called, true); const saved = Sim.load(reg, JSON.parse(sim.save())); assert.equal(saved.S.raid.d, "burrow");
+  for (let i = 0; i < 60 && sim.S.raid; i++) { for (const a of sim.adventurers()) a.hp = a.maxHp; run(sim, 5); for (const a of sim.S.actors) if (a.raid && sim.S.raid?.phase === "fight") a.hp = Math.min(a.hp, 1); } assert.equal(sim.S.raid, null); assert.equal(sim.S.stats.raidsWon, 1); assert.match(sim.callRaid("burrow").why, /breath/);
+});
+test("a town saved before raids kept a calendar gets one", () => { const a = fresh(); run(a, 60); const S = JSON.parse(a.save()); delete S.raids; const b = Sim.load(reg, S); assert.ok(b.S.raids.next > b.S.time); run(b, 30); sane(b); });
+test("nobody dies for good defending the town", { timeout: 20000 }, () => { const sim = fresh(); sim.callRaid("burrow"); run(sim, 30); assert.equal(sim.S.raid.phase, "fight"); const who = sim.adventurers().filter((a) => a.zone === "town").map((a) => a.id); assert.ok(who.length); for (let i = 0; i < 40; i++) { for (const id of who) { const a = sim.actor(id); if (a?.hp > 0 && a.zone === "town" && sim.S.raid) a.hp = 0.5; } run(sim, 5); } for (const id of who) assert.ok(sim.actor(id), "one of them is gone"); });

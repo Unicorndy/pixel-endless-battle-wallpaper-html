@@ -12,6 +12,8 @@ import { h, patch } from "./ui/dom.js";
 import { installArt } from "./ui/art.js";
 import { loadFont } from "./ui/font.js";
 import { Overlay } from "./ui/overlay.js";
+import { Talk } from "./talk.js";
+import { type } from "./ui/talk.js";
 import { hud } from "./ui/hud.js";
 import { tell } from "./ui/fight.js";
 import { title } from "./ui/title.js";
@@ -21,7 +23,7 @@ import { demoTown } from "./demo.js";
 
 const SAVE = "endless-township:save", PREFS = "endless-township:settings", $ = (q) => document.querySelector(q);
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, write = (k, v) => { try { localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v)); return true; } catch { return false; } };
-const DEFAULTS = { sound: false, music: 0.6, sfx: 0.8, plain: false, shake: true, lines: 360, lens: innerWidth >= 1000 && innerHeight >= 620 };
+const DEFAULTS = { sound: false, music: 0.6, sfx: 0.8, plain: false, shake: true, guide: "all", lines: 360, lens: innerWidth >= 1000 && innerHeight >= 620 };
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
 const canvas = $("#view"), ui = $("#ui");
@@ -55,9 +57,16 @@ export const G = {
   goal(o) {
     let c = o.check; this.sound("click"); if (c.type === "all") c = c.of.find((q) => (q.type === "built" ? this.sim.S.buildings.filter((b) => b.def === q.id && b.done).length < (q.n ?? 1) : true)) ?? c.of[0];
     if (c.type === "built") return this.goalBuild(c.id); if (["boss", "bossIn", "charted"].includes(c.type)) { const d = c.type === "boss" ? reg.all("dungeons").find((q) => q.bosses.includes(c.id))?.id : c.id; this.open("dungeons"); this.select = d ? { d } : null; const s = this.sim.map.sites[d]; if (s) this.show(s); return; }
-    if (c.type === "heroLevel") return this.open("heroes"); if (c.type === "beauty") { this.tab.build = "beauty"; return this.open("build"); } if (c.type === "stat" && c.id === "sales") { this.tab.build = "trade"; return this.open("build"); } if (c.type === "stat" && c.id === "raidsWon") return this.goalBuild("watchtower"); this.open("town");
+    if (c.type === "heroLevel") return this.open("heroes"); if (c.type === "beauty") { this.tab.build = "beauty"; return this.open("build"); } if (c.type === "stat" && c.id === "sales") { this.tab.build = "trade"; return this.open("build"); } if (c.type === "stat" && c.id === "raidsWon") return this.sim.S.raid ? this.showRaid() : this.open("dungeons"); this.open("town");
   },
   goalBuild(id) { const d = reg.get("buildings", id); if (stage.zone !== "town") this.watch("town"); this.tab.build = d.category; this.open("build"); if ((d.rank ?? 0) <= this.sim.S.rank && this.sim.canAfford(this.sim.priceOf(id))) this.startBuild(id); },
+  /** The button under what somebody says: a = { do, id }, info: what they were talking about. */
+  act(a, info = {}) {
+    if (a.do === "goal") { const o = reg.find("objectives", a.id); if (o) this.goal(o); } else if (a.do === "goals") this.talk.goals(); else if (a.do === "panel") this.open(a.id); else if (a.do === "build") this.goalBuild(a.id); else if (a.do === "road") { if (stage.zone !== "town") this.watch("town"); if (this.tool?.k !== "road") this.startRoad(); }
+    else if (a.do === "raid") this.showRaid(); else if (a.do === "sound") this.set("sound", true); else if (a.do === "watch") { if (this.sim.S.runs.some((r) => r.id === info.run)) this.watch(info.run); else this.nextRun(); }
+  },
+  /** The face beside a panel's name: whoever knows about it explains it. */
+  explain(p) { p === "goals" ? this.talk.goals() : this.talk.tell(`help:${p}`); },
   // ---------------------------------------------------------------- tools
   startBuild(id) { if (stage.zone !== "town") this.watch("town"); if (this.tool?.k === "build" && this.tool.def === id) return this.stopTool(); const rot = this.tool?.rot ?? 0; if (!this.sim.canAfford(this.sim.priceOf(id))) this.say(`Not enough for a ${reg.get("buildings", id).name.toLowerCase()} yet`, "bad"); this.tool = { k: "build", def: id, rot, at: null }; if (this.panel !== "build") this.open("build"); if (innerWidth < 760 || innerHeight <= 520) this.panel = null; this.sound("click"); if (this.touch) this.aim(innerWidth / 2, innerHeight * 0.42); else if (mouse.on) this.aim(mouse.x, mouse.y); this.refresh(); },
   startRoad() { if (this.tool?.k === "road") return this.stopTool(); this.panel = null; this.select = null; this.tool = { k: "road", on: true }; this.sound("click"); this.refresh(); },
@@ -98,15 +107,16 @@ export const G = {
   async exportSave() { this.save(); const s = this.sim.save(); this.transfer = s; try { await navigator.clipboard.writeText(s); this.say("Copied. Paste it into the same box in the other browser.", "good"); } catch { this.say("Select the text in the box and copy it", "info"); } this.refresh(); },
   importSave() { try { const S = JSON.parse(this.transfer); const sim = Sim.load(reg, S); this.transfer = ""; this.leave(); this.play(sim); this.save(); this.say(`Welcome to ${S.name}`, "good"); } catch { this.say("That text is not a saved town", "bad"); this.sound("no"); } },
   resume() { const last = this.lastSaved(); if (last?.id) return this.loadGame(last.id); try { this.play(Sim.load(reg, JSON.parse(this.keep.state))); } catch (e) { this.titleState.why = String(e.message ?? e); this.refresh(); } },
-  begin(town, name, mayor) { this.leave(); this.play(Sim.create(reg, { town, name, mayor })); this.save(); this.banner = { id: ++seq, text: `${name} is yours`, icon: "flag", tone: "good", t: 4 }; this.sound("victory"); },
-  play(sim) { this.sim = sim; sim.S.game ??= newId(); this.mode = "play"; this.dayKept = sim.day; saveAt = 30; this.quiet = false; Object.assign(this, { panel: null, select: null, hover: null, tool: null, notes: [], result: null, reply: null, follow: null, speed: 1, account: [], lensId: null, sure: null, tip: null, banner: null }); stage.open(sim); lens.open(sim); sim.drain(); const c = stage.cams.town; c.wantZoom = innerWidth < 700 ? 28 : 36; c.look(0, 0, true); sound.unlock(); this.refresh(); },
-  toTitle() { this.leave(); this.mode = "title"; this.quiet = true; this.titleState = { step: "menu" }; this.panel = null; this.tool = null; this.speed = 1; openDemo(); this.refresh(); },
+  begin(town, name, mayor) { this.leave(); const sim = Sim.create(reg, { town, name, mayor }); sim.S.heard = { o_home: 1 }; this.play(sim); this.talk.tell("start"); this.save(); this.banner = { id: ++seq, text: `${name} is yours`, icon: "flag", tone: "good", t: 4 }; this.sound("victory"); },
+  play(sim) { this.sim = sim; const met = !!sim.S.heard; this.talk.clear(); sim.S.game ??= newId(); this.mode = "play"; this.dayKept = sim.day; saveAt = 30; this.quiet = false; Object.assign(this, { panel: null, select: null, hover: null, tool: null, notes: [], result: null, reply: null, follow: null, speed: 1, account: [], lensId: null, sure: null, tip: null, banner: null }); stage.open(sim); lens.open(sim); sim.drain(); const c = stage.cams.town; c.wantZoom = innerWidth < 700 ? 28 : 36; c.look(0, 0, true); sound.unlock(); if (!met) this.talk.tell("back"); this.refresh(); },
+  toTitle() { this.leave(); this.mode = "title"; this.quiet = true; this.titleState = { step: "menu" }; this.panel = null; this.tool = null; this.speed = 1; this.talk.clear(); openDemo(); this.refresh(); },
   // ---------------------------------------------------------------- pictures, made a few at a time
   picture(kind, id, o = {}) {
     const key = `${kind}|${id}|${o.w}|${o.h}|${o.level ?? 1}|${kind === "building" ? (o.seed ?? 0) % 6 : o.seed ?? ""}|${o.gear?.weapon ?? ""}${o.gear?.armor ?? ""}|${o.face ? 1 : 0}`; let p = shots.get(key); if (p) { p.used = clock; return p.url; }
     if (!waiting.has(key)) waiting.set(key, () => (kind === "island" ? islandPicture(reg.get("towns", id), o.w, o.h) : stage.picture(kind, id, { seed: hashOf(id), ...o }))); return BLANK;
   },
 };
+G.talk = new Talk(G, { voice: (id) => sound.play(id, 0.7) });
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 /** What the map shows right now, small. It must be read in the same breath as it is drawn: the browser wipes the canvas after each frame. */
 function grab() { const W = 160, H = 90, k = Math.max(W / canvas.width, H / canvas.height), w = W / k, hh = H / k, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(canvas, (canvas.width - w) / 2, (canvas.height - hh) / 2, w, hh, 0, 0, W, H); return c.toDataURL("image/jpeg", 0.75); }
@@ -123,9 +133,15 @@ function hear(events) {
   for (const e of events) switch (e.k) {
     case "sfx": { if (G.mode !== "play" || e.zone !== stage.zone) break; const d = dist(e, cam), reach = cam.hw + 6; sound.play(e.id, clamp(1.15 - d / reach, 0, 1) * clamp(cam.zoom / 36, 0.45, 1), ((e.x - cam.x) * cam.right[0] + (e.z - cam.z) * cam.right[2]) / reach); break; }
     case "log": if (G.mode !== "play") break; if (e.big) G.banner = { id: ++seq, text: e.text, icon: e.icon, tone: e.tone, t: 4.5 }; note({ text: e.text, tone: e.tone, icon: e.icon, at: e.at }); break;
-    case "raid": if (e.phase === "warn" && G.mode === "play") G.refresh(); break;
-    case "runEnd": if (G.mode === "play" && e.id === stage.zone && S.lastRun) { G.result = S.lastRun; G.panel = "result"; G.select = null; G.tool = null; if (e.how === "cleared") sound.play("victory"); G.refresh(); } break;
-    case "rank": case "goal": case "letter": case "placed": case "run": G.refresh(); break;
+    case "raid": if (G.mode !== "play") break; if (e.phase !== "fight") G.talk.tell(`raid:${e.phase === "over" ? (e.won ? "won" : "lost") : e.phase}`, { ...e, n: S.stats.raidsWon ?? 0 }); G.refresh(); break;
+    case "boss": case "victory": if (G.mode === "play") G.talk.tell(e.k === "boss" ? "boss" : "run:cleared", { boss: e.id, run: e.run ?? e.zone }); break;
+    case "fallen": if (G.mode === "play") G.talk.tell("fallen", e); break;
+    case "runEnd": if (G.mode === "play" && e.id === stage.zone && S.lastRun) { G.result = S.lastRun; G.panel = "result"; G.select = null; G.tool = null; if (e.how === "cleared") sound.play("victory"); G.refresh(); } if (G.mode === "play" && e.how === "lost") G.talk.tell("run:lost", { d: S.lastRun?.d }); break;
+    case "rank": if (G.mode === "play") G.talk.tell("rank", { rank: e.n, n: G.sim.rank.text }); G.refresh(); break;
+    case "goal": if (G.mode === "play") G.talk.goalMet(e.id); G.refresh(); break;
+    case "run": if (G.mode === "play") G.talk.tell("run", { run: e.id, d: S.runs.find((r) => r.id === e.id)?.d }); G.refresh(); break;
+    case "letter": if (G.mode === "play") G.talk.tell("letter"); G.refresh(); break;
+    case "placed": G.refresh(); break;
   }
 }
 
@@ -163,7 +179,7 @@ canvas.addEventListener("wheel", (e) => { e.preventDefault(); wheel += e.deltaY 
 const PANELS = { b: "build", h: "heroes", j: "dungeons", t: "town", m: "mayor", l: "saves" };
 addEventListener("keydown", (e) => {
   if (/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName) && document.activeElement.type !== "range" && document.activeElement.type !== "checkbox") { if (e.key === "Escape") document.activeElement.blur(); return; } if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (G.mode !== "play") return; keys.add(k); if (e.repeat) return; sound.unlock();
-  if (k === "escape") { if (G.tool) G.stopTool(); else if (G.panel) G.close(); else if (stage.zone !== "town") G.watch("town"); } else if (k === " " && document.activeElement?.tagName !== "BUTTON") { e.preventDefault(); G.setSpeed(G.speed ? 0 : G.lastSpeed); } else if (k === "q") stage.cam.turn(1); else if (k === "e") stage.cam.turn(-1); else if (k === "r") G.rotate(); else if (k === "+" || k === "=") stage.cam.zoomBy(1); else if (k === "-") stage.cam.zoomBy(-1); else if (k === "g" && stage.zone === "town") G.startRoad(); else if (k === "v") G.nextRun(); else if (k === "k") G.quickSave(); else if (PANELS[k]) G.toggle(PANELS[k]); else if (/^[1-9]$/.test(k)) { const p = reg.all("powers")[k - 1]; if (p) G.startPower(p.id); }
+  if (k === "enter" && G.talk.now && document.activeElement?.tagName !== "BUTTON") { e.preventDefault(); G.talk.tap(); } else if (k === "escape") { if (G.talk.now) { G.sound("click"); G.talk.end(); } else if (G.tool) G.stopTool(); else if (G.panel) G.close(); else if (stage.zone !== "town") G.watch("town"); } else if (k === " " && document.activeElement?.tagName !== "BUTTON") { e.preventDefault(); G.setSpeed(G.speed ? 0 : G.lastSpeed); } else if (k === "q") stage.cam.turn(1); else if (k === "e") stage.cam.turn(-1); else if (k === "r") G.rotate(); else if (k === "+" || k === "=") stage.cam.zoomBy(1); else if (k === "-") stage.cam.zoomBy(-1); else if (k === "g" && stage.zone === "town") G.startRoad(); else if (k === "v") G.nextRun(); else if (k === "k") G.quickSave(); else if (PANELS[k]) G.toggle(PANELS[k]); else if (/^[1-9]$/.test(k)) { const p = reg.all("powers")[k - 1]; if (p) G.startPower(p.id); }
 });
 addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase())); addEventListener("blur", () => keys.clear());
 function steer(dt) { if (!keys.size) return; const x = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0), y = (keys.has("s") || keys.has("arrowdown") ? 1 : 0) - (keys.has("w") || keys.has("arrowup") ? 1 : 0); if (x || y) { G.follow = null; stage.cam.pan(-x * 340 * dt, -y * 260 * dt); } }
@@ -171,13 +187,18 @@ function steer(dt) { if (!keys.size) return; const x = (keys.has("d") || keys.ha
 // ---------------------------------------------------------------- the loop
 function resize(force = false) { if (force) renderer.outW = 0; if (renderer.resize(innerWidth, innerHeight, Math.min(3, devicePixelRatio || 1), G.settings.lines)) { canvas.style.width = `${innerWidth}px`; canvas.style.height = `${innerHeight}px`; G.dirty = true; } overlay.resize(renderer); }
 function openDemo() { let sim = null; if (G.keep) try { sim = Sim.load(reg, JSON.parse(G.keep.state)); } catch { sim = null; } G.sim = sim ?? demoTown(reg); stage.open(G.sim); G.sim.drain(); stage.cams.town.look(0, 0, true); stage.cams.town.zoom = stage.cams.town.wantZoom = innerWidth < 700 ? 28 : 36; }
-function mood() { const { sim } = G, S = sim.S, run = S.runs.find((r) => r.id === stage.zone); if (run) { const b = run.boss && S.actors.find((a) => a.zone === run.id && a.boss); sound.music(b ? `boss:${reg.get("bosses", b.def).music}` : "dungeon"); } else if (S.raid?.phase === "fight") sound.music("raid"); else sound.music(sim.hour < 5.5 || sim.hour > 20.5 ? "night" : "day"); }
-let last = 0, slowest = 0, uiAt = 0, saveAt = 30, lensAt = null, warned = false; const stats = (G.stats = { fps: 60, ui: 0 });
+function mood() {
+  const { sim } = G, S = sim.S, run = S.runs.find((r) => r.id === stage.zone); if (run) { const b = run.boss && S.actors.find((a) => a.zone === run.id && a.boss); return sound.music(b ? `boss:${reg.get("bosses", b.def).music}` : `dungeon:${/\d+/.exec(run.id) ?? 0}`); }
+  if (S.raid) return sound.music(S.raid.phase === "warn" ? "warn" : S.raid.great ? "great" : "raid"); sound.music(sim.hour < 5.5 || sim.hour > 20.5 ? "night" : `day:${sim.day}`);
+}
+/** How much is going on, 0 to 1: from a half up, the band's extra drums join in. */
+const stir = () => { const S = G.sim.S; return S.raid ? 1 : S.festival > S.time || S.runs.some((r) => r.boss) || S.runs.length > 1 ? 0.7 : 0.3; };
+const calm = matchMedia("(prefers-reduced-motion: reduce)"); let last = 0, slowest = 0, uiAt = 0, saveAt = 30, lensAt = null, warned = false; const stats = (G.stats = { fps: 60, ui: 0 });
 function frame(now) {
   const dt = clamp((now - last) / 1000, 0.001, 0.1); last = now; clock += dt; step(dt); const spare = 13 - (performance.now() - now); if (waiting.size) develop(Math.max(3, spare)); else stage.fx.warm(clamp(spare, 1, 6)); stats.fps += (1 / dt - stats.fps) * 0.05; slowest = Math.max(slowest, dt); requestAnimationFrame(frame);
 }
 export function step(dt) {
-  const { sim } = G; resize(); steer(dt); const alpha = sim.advance(dt * G.speed); hear(sim.drain()); if (!G.settings.shake) stage.cam.shake = lens.cam.shake = 0;
+  const { sim } = G; resize(); steer(dt); const alpha = sim.advance(G.talk.holding ? 0 : dt * G.speed); hear(sim.drain()); if (!G.settings.shake) stage.cam.shake = lens.cam.shake = 0;
   if (G.mode === "title") stage.cams.town.look(Math.sin(stage.t * 0.05) * 7, Math.cos(stage.t * 0.04) * 6); if (G.follow) { const a = sim.actor(G.follow); if (!a || a.zone !== "town") G.follow = null; else if (!a.inside) stage.cams.town.look(a.x, a.z); }
   if (mouse.on && G.mode === "play" && !drag) { const p = art(mouse.x, mouse.y); if (G.tool) G.aim(mouse.x, mouse.y); else { const hit = stage.pick(p.x, p.y); G.hover = hit && !hit.x ? hit : null; } canvas.style.cursor = G.tool ? "crosshair" : G.hover ? "pointer" : ""; } if (!G.tool) G.tip = null;
   const t = G.tool, scene = { pick: G.hover, select: G.select?.a || G.select?.b ? G.select : null }; if (t?.k === "build") { scene.grid = scene.claim = true; if (t.at) { scene.ghost = { def: t.def, x: t.at.x, z: t.at.z, rot: t.rot, ok: t.at.ok }; scene.tiles = t.at.tiles; } } else if (t?.k === "road") { scene.grid = scene.claim = true; if (t.at) scene.tiles = [{ x: t.at.x, z: t.at.z, ok: t.on }]; } else if (t?.k === "power" && t.at) scene.ring = { x: t.at.x, z: t.at.z, r: reg.get("powers", t.id).radius, color: "#ffe39a" };
@@ -188,8 +209,9 @@ export function step(dt) {
   }
   const peeked = G.mode === "play" && stage.zone === "town" && lensAt ? G.lensRun() : null; if (peeked) lens.show(peeked, lensAt, dt, alpha, stage.fx.clock); else if (lens.zone !== "town") lens.watch("town"); overlay.draw(G); if (peeked) overlay.lens(lens, lensAt); if (stage.zone !== zone) G.refresh();
   for (const n of G.notes) n.t -= dt; if (G.notes.some((n) => n.t <= 0)) { G.notes = G.notes.filter((n) => n.t > 0); G.refresh(); } if (G.banner && (G.banner.t -= dt) <= 0) { G.banner = null; G.refresh(); }
-  if (G.mode === "play") { mood(); sound.tick(sim.S.raid ? 1 : 0.3); } else sound.tick(0);
-  uiAt -= dt; if (G.dirty || uiAt <= 0) { G.dirty = false; uiAt = 0.22; const t0 = performance.now(); patch(ui, h("div", G.mode === "title" ? title(G) : hud(G)).kids); document.body.dataset.mode = G.mode === "title" ? "title" : stage.zone === "town" ? "town" : "run"; const hole = ui.querySelector(".lens"), r = hole?.getBoundingClientRect(); lensAt = null; if (r?.width) { const c = hole.closest(".left")?.getBoundingClientRect(), y0 = Math.max(r.y + hole.clientTop, c?.top ?? 0), y1 = Math.min(r.y + hole.clientTop + hole.clientHeight, c?.bottom ?? Infinity); if (y1 - y0 > 24) lensAt = { x: r.x + hole.clientLeft, y: y0, w: hole.clientWidth, h: y1 - y0 }; } stats.ui = performance.now() - t0; }
+  if (G.mode === "play") { mood(); sound.tick(stir()); } else { sound.music("title"); sound.tick(0); }
+  if (G.mode === "play") G.talk.step(dt, { still: calm.matches, room: !G.tool && !(G.panel && (innerWidth <= 860 || innerHeight <= 520)) });
+  uiAt -= dt; if (G.dirty || uiAt <= 0) { G.dirty = false; uiAt = 0.22; const t0 = performance.now(); patch(ui, h("div", G.mode === "title" ? title(G) : hud(G)).kids); document.body.dataset.mode = G.mode === "title" ? "title" : stage.zone === "town" ? "town" : "run"; const hole = ui.querySelector(".lens"), r = hole?.getBoundingClientRect(); lensAt = null; if (r?.width) { const c = hole.closest(".left")?.getBoundingClientRect(), y0 = Math.max(r.y + hole.clientTop, c?.top ?? 0), y1 = Math.min(r.y + hole.clientTop + hole.clientHeight, c?.bottom ?? Infinity); if (y1 - y0 > 24) lensAt = { x: r.x + hole.clientLeft, y: y0, w: hole.clientWidth, h: y1 - y0 }; } stats.ui = performance.now() - t0; } else type(G.talk, ui);
 }
 document.addEventListener("visibilitychange", () => { sound.hidden(document.hidden); if (document.hidden) G.save(); last = performance.now(); }); addEventListener("pagehide", () => G.save());
 canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); G.save(); $("#sorry").hidden = false; $("#sorry b").textContent = "The picture was lost"; $("#sorry small").textContent = "The browser took the graphics card back. Your town is saved: reload the page to go on."; });

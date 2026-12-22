@@ -26,8 +26,10 @@ export const KINDS = {
   ranks: { need: ["name", "claim"], refs: {} },
   perks: { need: ["name", "text", "branch", "bonus"], refs: { icon: "icons" } },
   powers: { need: ["name", "icon", "cost", "cooldown", "effects"], refs: { icon: "icons" }, fx: ["fx.area", "fx.hit"] },
-  events: { need: ["title", "text", "choices"], refs: {} },
-  objectives: { need: ["text", "check"], refs: {} },
+  events: { need: ["title", "text", "choices"], refs: { who: "speakers" } },
+  objectives: { need: ["text", "check"], refs: { who: "speakers" } },
+  speakers: { need: ["name", "role", "art"], refs: {} },
+  scenes: { need: ["on"], refs: { "lines[].who": "speakers", then: "scenes" } },
 };
 
 /** Read every value at a path like "mobs[].id" or "cost{}". */

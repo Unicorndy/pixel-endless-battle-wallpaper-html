@@ -1,5 +1,6 @@
 // An example pack: one of every kind of thing a pack can add. The game does not load it (see PACKS in ../index.js), but the tests do, so
 // it always works. Copy the part you need. docs/CONTENT.md explains every field.
+import { portraits } from "../base/portraits.js";
 
 const art = (rows) => ({ art: rows.trim().split(/\s+/) }); // 12 rows of 12 letters; the letters are colours, see base/icons.js
 
@@ -74,7 +75,10 @@ export const example = {
   perks: { harbourmaster: { name: "Harbour master", branch: "Trade", icon: "fish", max: 2, bonus: { shop: 0.05 }, text: "The town keeps 5% more of every sale." } },
   powers: { tidecall: { name: "Call the tide", icon: "fish", lvl: 2, cost: 30, cooldown: 30, radius: 2.4, effects: [{ type: "damage", power: 4, who: "foes" }, { type: "status", id: "slow", t: 4, who: "foes" }], fx: { area: "nature/acid-splash" }, sfx: "ice", text: "A wave, a long way from any beach." } },
   events: { bottle: { title: "A message in a bottle", icon: "fish", text: "It is an invoice.", w: 2, choices: [{ label: "Pay it", need: { gold: 40 }, effects: { gold: -40, pearls: 8 }, then: "Pearls arrive by return of tide." }, { label: "Throw it back", effects: { mood: 2 }, then: "It floats off, looking official." }] } },
-  objectives: [{ id: "o_oldclaw", text: "See Old Claw beaten on the Drowned Stair", check: { type: "boss", id: "oldclaw", n: 1 }, reward: { gold: 400, renown: 15 } }],
+  // ---- somebody who speaks up (here with a borrowed face: tools/portraits.py makes new ones), and a moment they speak at
+  speakers: { mudge: { name: "Mudge", role: "Harbour cat, allegedly", art: portraits.mascot, face: [105, 68], color: "#6db8f2", voice: "talkPip", praise: ["Fish for everyone!"] } },
+  scenes: { oldclaw_wakes: { on: "boss", when: { boss: "oldclaw" }, key: true, lines: [{ who: "mudge", mood: "alarm", text: "That is not a rock, {mayor}. That is {boss}. Rocks don't blink.", act: { label: "Watch", do: "watch" } }] } },
+  objectives: [{ id: "o_oldclaw", text: "See Old Claw beaten on the Drowned Stair", who: "mudge", say: "He sits on the last step and pinches. Send somebody with thick boots.", check: { type: "boss", id: "oldclaw", n: 1 }, reward: { gold: 400, renown: 15 } }],
 
   // ---- a whole new town
   towns: {

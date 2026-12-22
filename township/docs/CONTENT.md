@@ -145,11 +145,36 @@ check that there is room to build and a way to every dungeon. It appears on the 
 
 ## The rest
 
-- `events` (letters): `{ title, text, icon, w, when: { rank, day, gold, built }, choices: [{ label, need, effects, then }] }`. Effects: `gold`, any resource, `renown mood influence threat`, `hero: { cls, levels }`.
-- `objectives` (goals, in order): `{ id, text, check, reward }`. Checks: `built stat rank boss bossIn charted beauty heroLevel all`.
+- `events` (letters): `{ title, who, text, icon, w, when: { rank, day, gold, built }, choices: [{ label, need, effects, then }] }`. Effects: `gold`, any resource, `renown mood influence threat`, `hero: { cls, levels }`.
+- `objectives` (goals, in order): `{ id, text, who, say, check, reward }`. `who` (a speaker) explains the goal with `say` when it comes up, and praises the player when it is met. Checks: `built stat rank boss bossIn charted beauty heroLevel all`.
 - `perks`: `bonus` keys are `shop taxMood craft build produce beauty atk hp xp`.
 - `powers`: effects `damage heal status mood festival`; `who: "friends" | "foes"`.
 - `ranks`: `claim` (radius of the town's land), `visitors`, `need`.
+
+## Somebody who speaks: `speakers` and `scenes`
+
+```js
+speakers: { mudge: { name: "Mudge", role: "Harbour cat", art: portraits.mudge, face: [105, 68], color: "#6db8f2", voice: "talkPip", praise: ["Fish for everyone!"] } },
+scenes: { oldclaw_wakes: { on: "boss", when: { boss: "oldclaw" }, key: true, lines: [{ who: "mudge", mood: "alarm", text: "That is {boss}, {mayor}.", act: { label: "Watch", do: "watch" } }] } },
+```
+
+- **A new face:** draw a sheet as `art/README.md` says, save it as `art/sheets/mudge.png`, run `python3 township/tools/portraits.py`, and use `portraits.mudge`. `face` is the middle of the face in the portrait, in units: a portrait is about 160 units wide and 200 high (the `w` and `h` the tool prints), whatever its number of pixels.
+- `voice`: `talkHigh talkMid talkLow talkPip`. Moods: `calm glad alarm`. `small: true` stands in the middle of the title screen.
+- A scene is told when its moment `on` comes and everything in `when` matches, once in each town unless `again: true`. The first scene in the list that fits wins, so put the particular before the general.
+
+| `on` | `when` may ask for |
+|---|---|
+| `start`, `back` | |
+| `raid:soon`, `raid:warn`, `raid:won`, `raid:lost` | `first great called d` |
+| `run`, `run:lost` / `boss`, `run:cleared` | `d` / `boss` |
+| `fallen` | `by`: `temple luck grave` |
+| `rank`, `rank:ready` | `rank` |
+| `sale`, `letter`, `hungry`, `perk`, `tip` (one a day) | `silent` (sound is off) |
+| `help:build`, `help:heroes`, `help:dungeons`, `help:town`, `help:mayor` | asked for with the face on that panel |
+
+- `lines` are told in order; `any: [[...], [...]]` picks one version. At most 215 letters a line. Words filled in: `{mayor} {town} {dungeon} {boss} {title} {hero} {rank} {n}`. `touch` is the wording for fingers.
+- `hold: true` stops the clock until it is read (use it rarely). `key: true` is told even to players who chose "Main moments".
+- `act.do`: `goal goals panel build road raid watch sound`, with `id` where it needs one. `then`: a scene to follow.
 
 ## Something no field can do
 

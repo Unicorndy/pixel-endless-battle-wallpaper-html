@@ -1,13 +1,15 @@
 // The frame around the map: the town plate, stores, clock, goals, tools, powers, notices, and whichever panel is open.
 
 import { clamp, short } from "../core/util.js";
-import { SEASONS } from "../sim/sim.js";
+import { DAY, SEASONS } from "../sim/sim.js";
 import { capacity } from "../sim/people.js";
 import { powerState } from "../sim/progress.js";
+import { RAID } from "../sim/delve.js";
 import { h } from "./dom.js";
 import * as P from "./panels.js";
 import { against, party, peek } from "./fight.js";
 import { saves } from "./saves.js";
+import { ask, talk } from "./talk.js";
 
 const { bar, btn, ico } = P;
 const TOOLS = [["build", "Build", "hammer", "B"], ["road", "Roads", "road", "G"], ["heroes", "Heroes", "adventurer", "H"], ["dungeons", "Dungeons", "cave", "J"], ["town", "Town", "hall", "T"], ["mayor", "Mayor", "crown", "M"]];
@@ -39,16 +41,18 @@ function hint(G) {
 }
 const alerts = (G) => { const { sim, reg } = G, S = sim.S, out = []; const add = (key, tone, i, text, act, label) => out.push(h("div.alert", { key, class: tone }, ico(i), h("span.grow", text), act && btn(label, act, { tone: "mini" })));
   if (S.raid) { const d = reg.get("dungeons", S.raid.d), n = S.actors.filter((a) => a.side === "foe" && a.zone === "town" && a.hp > 0).length; add("raid", "bad", "skull", S.raid.phase === "warn" ? `Raiders from ${d.name} in ${Math.ceil(S.raid.t)}s` : `Raid from ${d.name}: ${n} left`, () => G.showRaid(), "Show me"); }
+  else if (S.raids.next - S.time < DAY * RAID.warn) add("raidsoon", "", "bell", `Raid in about ${Math.max(1, Math.round(((S.raids.next - S.time) / DAY) * 24))} hours`, () => G.open("dungeons"), "See");
   for (const r of S.runs) { const b = r.boss && S.actors.find((a) => a.zone === r.id && a.boss && a.hp > 0); if (b && G.lensRun() !== r) add(`boss${r.id}`, "", "skull", `A party is fighting ${reg.get("bosses", b.def).name}`, () => G.watch(r.id), "Watch"); }
   if (S.letters.open) add("letter", "", "scroll", reg.find("events", S.letters.open)?.title ?? "A letter", () => G.open("letter"), "Read"); if (sim.rankNeeds()?.ok) add("rank", "good", "crown", `Ready to become a ${sim.rankNeeds().next.name.toLowerCase()}`, () => G.open("town"), "See"); const ruin = S.buildings.filter((b) => b.ruined); if (ruin.length) add("ruin", "bad", "hammer", ruin.length > 1 ? `${ruin.length} buildings in ruins` : `The ${sim.bdef(ruin[0]).name.toLowerCase()} is in ruins`, () => G.pick({ b: ruin[0].id }, true), "Repair");
   if (S.res.food < Math.round(sim.villagers().length * 0.8) && sim.villagers().length > 5) add("food", "bad", "wheat", "Food is running out", () => G.goalBuild("farm"), "Farm"); return out; };
 
+const helper = (G) => { const s = G.reg.all("scenes").find((q) => q.on === `help:${G.panel}`); return s && ask(G, s.lines[0].who, `What is this? Ask ${G.reg.get("speakers", s.lines[0].who).name}`, () => G.explain(G.panel)); };
 export function hud(G) {
   const watching = G.stage.zone !== "town", p = panel(G), small = innerWidth <= 860 || innerHeight <= 520;
-  return [ top(G), !watching && h("aside.left", { key: "left" }, alerts(G), h("div.goals", { class: G.goalsShut ? "shut" : "" }, h("button.goalhead", { type: "button", "aria-expanded": String(!G.goalsShut), onclick: () => { G.goalsShut = !G.goalsShut; G.refresh(); } }, ico("star"), "Goals"), !G.goalsShut && P.goals(G)), small && peek(G)), watching && party(G), watching && against(G), !watching && !small && !p && peek(G),
+  return [ top(G), !watching && h("aside.left", { key: "left" }, alerts(G), h("div.goals", { class: G.goalsShut ? "shut" : "" }, h("button.goalhead", { type: "button", "aria-expanded": String(!G.goalsShut), onclick: () => { G.goalsShut = !G.goalsShut; G.refresh(); } }, ico("star"), "Goals"), !G.goalsShut && ask(G, "steward", "Ask Elowen about the goals", () => G.explain("goals")), !G.goalsShut && P.goals(G)), small && peek(G)), watching && party(G), watching && against(G), !watching && !small && !p && peek(G),
     h("div.diary", { key: "diary", "aria-live": "polite" }, G.notes.map((n) => h("button.note", { key: n.id, type: "button", class: n.tone, onclick: () => (n.at ? G.show(n.at) : G.open("diary")) }, ico(n.icon ?? "scroll"), h("span", n.text)))),
-    hint(G), dock(G), G.touched && pad(G), G.banner && h("div.banner", { key: `ban${G.banner.id}`, class: G.banner.tone, role: "status" }, ico(G.banner.icon ?? "flag", 48), h("span", G.banner.text)),
-    p && h("section.panel", { key: "panel", class: `p-${G.panel ?? "x"}`, "aria-label": p.title }, h("div.head", h("h2", p.title), h("button.x", { type: "button", "aria-label": "Close", title: "Close (Escape)", onclick: () => G.close() }, "×")), h("div.body", { key: G.panelKey() }, p.body)) ];
+    hint(G), dock(G), talk(G), G.touched && pad(G), G.banner && h("div.banner", { key: `ban${G.banner.id}`, class: G.banner.tone, role: "status" }, ico(G.banner.icon ?? "flag", 48), h("span", G.banner.text)),
+    p && h("section.panel", { key: "panel", class: `p-${G.panel ?? "x"}`, "aria-label": p.title }, h("div.head", h("h2", p.title), h("span.grow"), helper(G), h("button.x", { type: "button", "aria-label": "Close", title: "Close (Escape)", onclick: () => G.close() }, "×")), h("div.body", { key: G.panelKey() }, p.body)) ];
 }
 export function panel(G) {
   const { sim } = G; if (G.panel === "select") { const s = G.select; if (!s) return null; if (s.b) { const b = sim.building(s.b); return b ? P.building(G, b) : null; } if (s.a) { const a = sim.actor(s.a); return a ? P.person(G, a) : null; } if (s.d) return P.dungeons(G); return null; }

@@ -24,7 +24,7 @@ export async function launch({ width = 1280, height = 720 } = {}) {
     const evaluate = async (expression) => { const r = await S("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error("in the page: " + (r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)); return r.result.value; };
     const mouse = (type, x, y, more = {}) => S("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1, ...more });
     return { log, evaluate, size, S, mouse,
-      async goto(u, ready = "document.readyState === 'complete'") { await S("Page.navigate", { url: u }); for (let i = 0; i < 200; i++) { await sleep(100); if (await evaluate(ready).catch(() => false)) return; } throw new Error("the page did not load: " + JSON.stringify(log.errors)); },
+      async goto(u, ready = "document.readyState === 'complete'") { await evaluate("window.__stale = true").catch(() => {}); /* on a busy machine the old page answers for a while */ await S("Page.navigate", { url: u }); for (let i = 0; i < 200; i++) { await sleep(100); if (await evaluate(`!window.__stale && (${ready})`).catch(() => false)) return; } throw new Error("the page did not load: " + JSON.stringify(log.errors)); },
       async shot(path) { const { data } = await S("Page.captureScreenshot", { format: "png" }); writeFileSync(path, Buffer.from(data, "base64")); return path; },
       async clickAt(x, y, button = "left") { await mouse("mouseMoved", x, y, { button: "none" }); await mouse("mousePressed", x, y, { button }); await mouse("mouseReleased", x, y, { button }); await sleep(80); },
       async click(sel) { const b = await evaluate(`(()=>{const e=typeof ${JSON.stringify(sel)}==="string"?document.querySelector(${JSON.stringify(sel)}):null;if(!e)return null;e.scrollIntoView({block:"nearest"});const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,t=document.elementFromPoint(x,y);return{x,y,w:r.width,h:r.height,hit:!!t&&(e===t||e.contains(t)||t.contains(e)),over:t?t.outerHTML.slice(0,120):null}})()`); if (!b || !b.w) throw new Error(`cannot click ${sel}: not on screen`); if (!b.hit) throw new Error(`cannot click ${sel}: covered by ${b.over}`); await this.clickAt(b.x, b.y); },
@@ -32,5 +32,5 @@ export async function launch({ width = 1280, height = 720 } = {}) {
       async tap(x, y) { await S("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }); await S("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await sleep(120); },
     };
   }
-  return { page, async close() { try { await Promise.race([send("Browser.close"), sleep(1500)]); } catch { /* it is gone already */ } proc.kill(); await sleep(200); rmSync(dir, { recursive: true, force: true }); } };
+  return { page, async close() { try { await Promise.race([send("Browser.close"), sleep(1500)]); } catch { /* it is gone already */ } proc.kill(); await sleep(200); try { rmSync(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }); } catch { /* only a folder in the temporary files */ } } };
 }

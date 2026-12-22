@@ -1,5 +1,5 @@
 // Dungeons: parties gather at the entrance, go down room by room, and come back with gold, goods and stories, or don't. A dungeon left
-// alone gathers threat and at 100 sends raiders to the town. Rooms are real fights (combat.js) whether or not anyone is watching.
+// alone gathers threat; every few days the most threatening one sends raiders to the town. Rooms are real fights (combat.js) whether or not anyone is watching.
 
 import { clamp, dist } from "../core/util.js";
 import { ROOM } from "./sim.js";
@@ -113,9 +113,9 @@ export function onDeath(sim, a, from) {
   if (a.kind === "mob") { return; }
   if (a.kind === "vil") { a.dead = 0; a.hp = 1; a.fighting = false; a.out = true; sim.log(`${a.name}, one of the guards, is badly hurt.`, "heart", { tone: "bad" }); a.mode = null; return; }
   // an adventurer
-  a.tally.deaths++; sim.count("fallen"); const temple = openWith(sim, "revive")[0]; a.task = null; a.path = null; a.busy = false; a.fighting = false; a.inside = null; const crawl = sim.rng.chance(0.55);
-  if (temple || crawl) { S.fallen.push({ id: a.id, t: temple ? 24 : 40, by: temple ? "temple" : "luck" }); a.gone = false; a.sent = S.time; sim.log(temple ? `${a.name} fell and is being tended at the temple.` : `${a.name} was dragged home, barely breathing.`, "heart", { tone: "bad" }); }
-  else { sim.log(`${a.name} the ${sim.defOf(a).name.toLowerCase()}, level ${a.lvl}, has fallen for good. A temple would have saved them.`, "skull", { big: true, tone: "bad" }); S.fallen.push({ id: a.id, t: 1.8, by: "grave" }); }
+  a.tally.deaths++; sim.count("fallen"); const temple = openWith(sim, "revive")[0]; a.task = null; a.path = null; a.busy = false; a.fighting = false; a.inside = null; const crawl = a.zone === "town" || sim.rng.chance(0.55); // nobody dies for good defending the town: someone always carries them in
+  if (temple || crawl) { S.fallen.push({ id: a.id, t: temple ? 24 : 40, by: temple ? "temple" : "luck" }); sim.emit({ k: "fallen", hero: a.name, by: temple ? "temple" : "luck" }); a.gone = false; a.sent = S.time; sim.log(temple ? `${a.name} fell and is being tended at the temple.` : `${a.name} was dragged home, barely breathing.`, "heart", { tone: "bad" }); }
+  else { sim.log(`${a.name} the ${sim.defOf(a).name.toLowerCase()}, level ${a.lvl}, has fallen for good. A temple would have saved them.`, "skull", { big: true, tone: "bad" }); S.fallen.push({ id: a.id, t: 1.8, by: "grave" }); sim.emit({ k: "fallen", hero: a.name, by: "grave" }); }
   for (const o of sim.adventurers()) if (o !== a) o.mood = Math.max(0, o.mood - 3);
 }
 function tendFallen(sim, dt) {
@@ -128,18 +128,35 @@ function tendFallen(sim, dt) {
 }
 
 // ---------------------------------------------------------------- raids
-function startRaid(sim, id) { const S = sim.S, d = sim.reg.get("dungeons", id); S.dungeons[id].threat = 0; S.raid = { d: id, phase: "warn", t: 18, lvl: clamp(averageLevel(sim) + S.rank * 0.5, d.levels[0], d.levels[1] + 2), n: 0 }; sim.log(`Raiders are massing at ${d.name}!`, "bell", { big: true, tone: "bad", at: sim.map.sites[id] }); sim.sfx("horn"); sim.emit({ k: "raid", phase: "warn", d: id }); }
+// Raiders come every few days whatever the parties do: S.raids holds when (next), how many have come (n) and when the last one ended
+// (last). Threat decides where they come from and how many there are, and a full hundred brings them early. Clearing rooms lowers it.
+export const RAID = { first: 3.7, gap: 3, rest: 1.25, warn: 0.8, call: 0.6, prize: 1.5 }; // in days: the first raid, days between, the least peace, how long before it is seen coming; how soon they can be called out, and what that pays
+export const raidPlan = (S) => ({ next: Math.max(S.time + DAY * 0.6, DAY * RAID.first), n: S.stats?.raidsWon ?? 0, last: -1e9 });
+/** Where the next raid comes from: the charted dungeon with the most threat, leaving out any far beyond the town's adventurers. */
+export function raidFrom(sim) { const S = sim.S, open = Object.keys(S.dungeons).filter((id) => S.dungeons[id].charted), lo = (id) => sim.reg.get("dungeons", id).levels[0], fair = open.filter((id) => lo(id) <= averageLevel(sim) + 4), list = fair.length ? fair : open.sort((p, q) => lo(p) - lo(q)).slice(0, 1); return list.sort((p, q) => S.dungeons[q].threat - S.dungeons[p].threat)[0] ?? null; }
+/** Dare the creatures of a dungeon to come out: a raid now, and a bigger prize for beating it. */
+export function canCall(sim, id) { const S = sim.S, wait = S.raids.last + RAID.call * DAY - S.time; if (!S.dungeons[id]?.charted) return { ok: false, why: "Chart it first" }; if (S.raid) return { ok: false, why: "A raid is already on" }; if (wait > 0) return { ok: false, why: `The town needs its breath back: ${Math.ceil((wait / DAY) * 24)} hours more` }; return { ok: true }; }
+export function callRaid(sim, id) { const q = canCall(sim, id); if (q.ok) startRaid(sim, id, true); return q; }
+function raidClock(sim) { const S = sim.S, Q = S.raids; if (S.raid) return; const id = raidFrom(sim); if (!id) return;
+  if (Q.told !== Q.n && S.time > Q.next - DAY * RAID.warn) { Q.told = Q.n; sim.log(`The guard has counted torches near ${sim.reg.get("dungeons", id).name}.`, "bell", { at: sim.map.sites[id] }); sim.emit({ k: "raid", phase: "soon", d: id, first: !Q.n, great: Q.n % 3 === 2 }); }
+  if ((S.time >= Q.next || (Q.n && S.dungeons[id].threat >= 100 && S.time > Q.last + RAID.rest * DAY))) startRaid(sim, id);
+}
+function startRaid(sim, id, called = false) {
+  const S = sim.S, Q = S.raids, D = S.dungeons[id], d = sim.reg.get("dungeons", id), great = Q.n % 3 === 2, size = (Q.n ? 0.9 + D.threat / 220 : 0.6) * (great ? 1.35 : 1) * (sim.town.difficulty ?? 1); // every third raid is a great one, with a warlord at its head
+  S.raid = { d: id, phase: "warn", t: 24, lvl: clamp(averageLevel(sim) + S.rank * 0.6 + Math.min(5, Q.n * 0.4), d.levels[0], great ? 99 : d.levels[1] + 4), n: 0, size, called, great, first: !Q.n }; Q.n++; D.threat = 0;
+  sim.log(called ? `${d.name} has answered the horn!` : `${great ? "A great raid is" : "Raiders are"} massing at ${d.name}!`, "bell", { big: true, tone: "bad", at: sim.map.sites[id] }); sim.sfx("horn"); sim.emit({ k: "raid", phase: "warn", d: id, first: S.raid.first, great, called });
+}
 function stepRaid(sim, dt) {
   const S = sim.S, R = S.raid, d = sim.reg.get("dungeons", R.d), s = sim.map.sites[R.d]; R.t -= dt;
   if (R.phase === "warn") {
-    if (R.t > 0) return; R.phase = "fight"; R.t = 170; const L = Math.hypot(s.x, s.z), n = Math.round((4 + S.rank * 2.2 + sim.adventurers().length * 0.35) * (sim.town.difficulty ?? 1)), list = d.mobs; sim.fx("town", "spawn/spawn-portal", { x: s.x, y: s.y, z: s.z }, { scale: 1.3 });
-    for (let i = 0; i < n; i++) { const lead = i === 0, ang = i * 2.4, m = sim.spawnMob(sim.rng.weighted(list).id, "town", s.x - (s.x / L) * 2.2 + Math.cos(ang) * 1.3, s.z - (s.z / L) * 2.2 + Math.sin(ang) * 1.3, R.lvl + (lead ? 3 : sim.rng.range(-1, 1)), { raid: true }); if (lead) { m.size *= 1.45; m.chief = true; m.maxHp *= 1; m.hp = m.maxHp; } const p = sim.map.near(m.x, m.z); if (p) { m.x = m.px = p.x; m.z = m.pz = p.z; m.y = sim.map.heightAt(p.x, p.z); } }
-    R.n = n; sim.emit({ k: "raid", phase: "fight", d: R.d }); return;
+    if (R.t > 0) return; R.phase = "fight"; R.t = 170; const L = Math.hypot(s.x, s.z), n = Math.max(3, Math.round((4 + S.rank * 2.2 + sim.adventurers().length * 0.35) * (R.size ?? 1))), list = d.mobs; sim.fx("town", "spawn/spawn-portal", { x: s.x, y: s.y, z: s.z }, { scale: 1.3 });
+    for (let i = 0; i < n; i++) { const lead = i === 0, ang = i * 2.4, m = sim.spawnMob(sim.rng.weighted(list).id, "town", s.x - (s.x / L) * 2.2 + Math.cos(ang) * 1.3, s.z - (s.z / L) * 2.2 + Math.sin(ang) * 1.3, R.lvl + (lead ? (R.great ? 6 : 3) : sim.rng.range(-1, 1)), { raid: true }); if (lead) { m.size *= R.great ? 1.8 : 1.45; m.chief = true; m.maxHp *= R.great ? 3 : 1.4; m.hp = m.maxHp; } const p = sim.map.near(m.x, m.z); if (p) { m.x = m.px = p.x; m.z = m.pz = p.z; m.y = sim.map.heightAt(p.x, p.z); } }
+    R.n = n; sim.emit({ k: "raid", phase: "fight", d: R.d, great: R.great }); return;
   }
   const left = S.actors.filter((a) => a.raid && a.hp > 0);
   if (left.length && R.t > 0) return; for (const a of left) { sim.fx("town", "arcane/blink-out", a); sim.removeActor(a); }
-  const won = !left.length; S.raid = null; for (const a of S.actors) if (a.fighting) { a.fighting = false; a.target = null; a.cast = null; a.path = null; if (won && a.kind === "adv") { a.cheer = 2; a.mood = Math.min(100, a.mood + 8); } }
-  if (won) { const prize = 40 + Math.round(R.n * R.lvl * 2); S.renown += 6 + S.rank * 2; sim.count("raidsWon"); S.mayor.xp += 40; earn(sim, prize, "raids"); sim.log(`The raid from ${d.name} is beaten back. The spoils are worth ${prize} gold.`, "shield", { big: true, tone: "good" }); sim.sfx("victory"); } else sim.log("The raiders have had their fill and gone home.", "skull", { tone: "bad", big: true }); sim.emit({ k: "raid", phase: "over", won });
+  const won = !left.length; S.raid = null; S.raids.last = S.time; S.raids.next = S.time + DAY * (RAID.gap + sim.rng.range(-0.5, 0.5)); for (const a of S.actors) if (a.fighting) { a.fighting = false; a.target = null; a.cast = null; a.path = null; if (won && a.kind === "adv") { a.cheer = 2; a.mood = Math.min(100, a.mood + 8); } }
+  if (won) { const prize = Math.round((40 + R.n * R.lvl * 2) * (R.called ? RAID.prize : 1) * (R.great ? 1.5 : 1)); S.renown += 6 + S.rank * 2; sim.count("raidsWon"); S.mayor.xp += 40; earn(sim, prize, "raids"); sim.log(`The raid from ${d.name} is beaten back. The spoils are worth ${prize} gold.`, "shield", { big: true, tone: "good" }); sim.sfx("victory"); } else sim.log("The raiders have had their fill and gone home.", "skull", { tone: "bad", big: true }); sim.emit({ k: "raid", phase: "over", won, d: R.d, first: R.first, great: R.great });
 }
 /** A raider with nobody near to fight goes for the buildings. */
 export function siege(sim, a, st, dt) {
@@ -155,7 +172,8 @@ export function tick(sim, dt) {
   for (const [id, D] of Object.entries(S.dungeons)) {
     const d = sim.reg.get("dungeons", id), waiting = S.actors.filter((a) => a.task?.k === "muster" && a.task.d === id && a.task.phase === "wait" && a.hp > 0);
     if (waiting.length && !S.raid) { const max = partySize(sim), longest = Math.max(...waiting.map((a) => a.task.t)), coming = S.actors.some((a) => a.task?.k === "muster" && a.task.d === id && a.task.phase === "go"); if (waiting.length >= max || (waiting.length > 1 && longest > (coming ? 16 : 7)) || longest > 20) { waiting.sort((p, q) => q.task.t - p.task.t); begin(sim, id, waiting.slice(0, max)); } }
-    if (!D.charted) continue; D.threat = Math.min(sim.day < 4 ? 70 : 100, D.threat + (d.pace * (1 + S.rank * 0.1) * (sim.town.difficulty ?? 1) * dt) / DAY / spread); if (D.threat >= 100 && !S.raid) startRaid(sim, id);
+    if (!D.charted) continue; D.threat = Math.min(100, D.threat + (d.pace * (1 + S.rank * 0.1) * (sim.town.difficulty ?? 1) * dt) / DAY / spread);
   }
+  raidClock(sim);
   for (const run of [...S.runs]) stepRun(sim, run, dt); if (S.fallen.length) tendFallen(sim, dt); if (S.raid) stepRaid(sim, dt);
 }

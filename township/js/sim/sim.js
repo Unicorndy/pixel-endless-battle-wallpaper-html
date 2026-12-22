@@ -35,7 +35,7 @@ export class Sim {
     for (const r of reg.all("resources")) res[r.id] = r.start ?? 0;
     const S = {
       v: SAVE_VERSION, rng: seed >>> 0 || 1, seed, town: townId, name: name || t.name, time: (DAY * 8) / 24, nextId: 1, gold: t.gold ?? 900, res, renown: 0, rank: 0, mood: 65,
-      tax: { sales: 15, toll: 12, house: 4 }, buildings: [], roads: [], felled: [], actors: [], runs: [], raid: null, festival: 0,
+      tax: { sales: 15, toll: 12, house: 4 }, buildings: [], roads: [], felled: [], actors: [], runs: [], raid: null, raids: { next: DAY * delve.RAID.first, n: 0, last: -1e9 }, festival: 0,
       dungeons: {}, weather: { id: "clear", until: DAY * 0.9 }, mayor: { name: mayor, lvl: 1, xp: 0, points: 0, perks: {}, influence: 60, cd: {} },
       ledger: { today: {}, days: [] }, stats: {}, bosses: {}, goals: { active: [], done: [] }, letters: { next: DAY * 1.6, open: null, seen: [] }, recruits: { day: 0, list: [] }, log: [], fallen: [], flags: {},
     };
@@ -62,6 +62,7 @@ export class Sim {
     S.actors = S.actors.filter((a) => known(a) && (a.kind !== "mob" || (zones.has(a.zone) && (a.zone !== "town" || S.raid))));
     for (const a of S.actors) { if (!zones.has(a.zone)) { a.zone = "town"; a.x = a.px = 0.5; a.z = a.pz = 3.5; a.busy = false; a.target = null; } keep(a.cd, has("abilities")); a.status = (a.status ?? []).filter((q) => reg.has("statuses", q.id)); if (a.cast && !reg.has("abilities", a.cast.id)) a.cast = null; if (a.gear) for (const k of Object.keys(a.gear)) if (!reg.has("items", a.gear[k])) delete a.gear[k]; keep(a.potions, has("items")); if (a.task?.d && !S.dungeons[a.task.d]) a.task = null; }
     S.goals.active = S.goals.active.filter((g) => reg.has("objectives", g)); S.recruits.list = S.recruits.list.filter((r) => reg.has("classes", r.cls)); if (S.letters.open && !reg.has("events", S.letters.open)) S.letters.open = null; keep(S.mayor.perks, has("perks")); keep(S.res, has("resources"));
+    S.raids ??= delve.raidPlan(S);
     for (const r of S.runs) r.base ??= Object.fromEntries(S.actors.filter((a) => r.party.includes(a.id)).map((a) => [a.id, { ...a.tally }]));
     for (const r of reg.all("resources")) S.res[r.id] ??= r.start ?? 0;
     return new Sim(reg, S);
@@ -171,6 +172,7 @@ export class Sim {
   moveMayor(x, z) { const p = this.map.near(x, z); if (!p || !this.walk(this.mayor, p.x, p.z)) return { ok: false, why: "There is no way there" }; this.mayor.orders = 1; return { ok: true }; }
   chart(d) { return delve.chart(this, d); }
   postBounty(d, n) { return delve.postBounty(this, d, n); }
+  callRaid(d) { return delve.callRaid(this, d); }
   recruit(i) { return people.recruit(this, i); }
   rankUp() { return progress.rankUp(this); }
   rankNeeds() { return progress.rankNeeds(this); }

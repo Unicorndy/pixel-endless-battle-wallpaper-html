@@ -24,7 +24,9 @@ You are the mayor of a village on a floating island with six dungeons around it.
 - **Watch the fights** in a small live picture over the town, or full size with every hero's actions, damage and health.
 - **Beat bosses to grow.** 26 monsters and 9 bosses. Dungeons that nobody visits send raids against the town.
 - **Saved games:** as many as you like, a quick save, and the start of each of the last four days kept automatically.
-- **Easy to add to.** Monsters, bosses, shops, villagers, adventurers, items, dungeons and towns are plain data: see [township/docs/CONTENT.md](township/docs/CONTENT.md).
+- **People who explain it.** Elowen the steward, Captain Rowan, Sable, Lucian, Liora and Pip come up to tell you about goals, raids, dungeons and shops, in portraits with three moods each. They can be asked again, or silenced.
+- **Raids.** Raiders come every few days, and every third raid has a warlord. Call them out yourself for a bigger prize.
+- **Easy to add to.** Monsters, bosses, shops, villagers, adventurers, items, dungeons, towns and what people say are plain data: see [township/docs/CONTENT.md](township/docs/CONTENT.md).
 
 It needs a browser with WebGL 2, which any recent Chrome, Edge, Firefox or Safari has. The main keys: **B** build, **G** roads, **H** heroes, **J** dungeons, **T** town, **M** mayor, **V** watch a fight, **K** quick save, **L** saved games, **Space** pause. On a touch screen everything can be done with fingers: drag to look around, pinch to zoom, twist two fingers to turn the map, hold the ground to walk the mayor. The full list is in [its guide](township/README.md#controls).
 
@@ -114,7 +116,7 @@ Serve the repository root because the development version imports modules from `
 
 Both games were developed iteratively with AI coding agents and human direction. The PixelFX catalog and local source provide the rendering foundation; each game adds its own simulation, art, audio, controls and build process.
 
-Endless Township was built with Claude Code (Opus 5.6). For Endless Battle:
+Endless Township was built with Claude Code (Opus 5.6). Its characters were drawn with OpenAI's image generator, through Codex. For Endless Battle:
 
 - **PixelFX skill and library:** reference for the effects catalog, rendering APIs and workflows for composing pixel-art animations.
 - **Claude Code:** implementation and iterative fixes, including character rendering, boss encounters, battlefield presentation and effects integration. Claude Code was run with the Fable 5.2 model and high-effort settings for several development tasks.

@@ -3,12 +3,13 @@
 import { clamp, plural, short, sum } from "../core/util.js";
 import { DAY, SEASONS } from "../sim/sim.js";
 import { canReach, canUpgrade, catalogue, centre, grow, isOpen, priceTag, repairCost, staffing } from "../sim/town.js";
-import { bossOf, canChart, floorLevel } from "../sim/delve.js";
+import { bossOf, canCall, canChart, floorLevel, raidFrom } from "../sim/delve.js";
 import { averageLevel, capacity, potionCount, wishes, xpFor } from "../sim/people.js";
 import { canChoose, goalProgress, mayorNeed, powerState } from "../sim/progress.js";
 import { stats } from "../sim/combat.js";
 import { h } from "./dom.js";
 import { iconUrl } from "./art.js";
+import { facePic } from "./talk.js";
 
 export const ico = (id, size = 24, tint = null) => h("img.ico", { src: iconUrl(id, tint), width: size, height: size, alt: "", draggable: "false" });
 export const bar = (f, tone = "", label = null) => h("div.bar", { class: tone }, h("i", { style: `width:${Math.round(clamp(f) * 100)}%` }), label !== null && h("b", label));
@@ -81,9 +82,11 @@ export function heroes(G) {
 
 // ---------------------------------------------------------------- dungeons
 const RUNWORD = { enter: "going in", fight: "fighting", clear: "catching their breath" };
+/** When raiders are expected, and from where. */
+function raidNews(G) { const { sim, reg } = G, S = sim.S, id = S.raid?.d ?? raidFrom(sim); if (!id) return null; const d = reg.get("dungeons", id).name, great = S.raid ? S.raid.great : S.raids.n % 3 === 2, day = Math.floor(S.raids.next / DAY) + 1; return h("div.box.raidnews", h("div.row", ico("bell", 36), h("div.grow", h("strong", S.raid ? "A raid is on!" : day <= sim.day ? "Raiders are expected today" : day === sim.day + 1 ? "Raiders are expected tomorrow" : `Raiders are expected in ${day - sim.day} days`), h("small", `${S.raid ? "From" : "Most likely from"} ${d}.${great ? " A great raid, with a warlord." : ""} Beaten so far: ${S.stats.raidsWon ?? 0}.`)))); }
 export function dungeons(G) {
   const { sim, reg } = G, S = sim.S, guild = S.buildings.some((b) => b.def === "guild" && b.done && !b.ruined), pickd = G.select?.d;
-  return { title: "Dungeons", body: [ dim("Adventurers choose where to go by their level, the danger and the bounty. A place left alone gathers threat, and at the top it raids the town."),
+  return { title: "Dungeons", body: [ dim("Adventurers choose where to go by their level, the danger and the bounty. A place left alone gathers threat, and more threat means more raiders."), raidNews(G),
     Object.keys(S.dungeons).sort((p, q) => reg.get("dungeons", p).levels[0] - reg.get("dungeons", q).levels[0]).map((id) => {
       const d = reg.get("dungeons", id), D = S.dungeons[id], can = canChart(sim, id), lo = floorLevel(sim, id, 1), hi = floorLevel(sim, id, d.floors), boss = reg.get("bosses", bossOf(sim, id)), runs = S.runs.filter((r) => r.d === id), beaten = S.bosses[boss.id];
       return h("div.box.dungeon", { key: id, class: pickd === id ? "on" : "" }, h("div.row", ico(d.icon, 36), h("div.grow", h("h3", d.name), h("small", D.charted ? `Levels ${lo} to ${hi}, ${d.floors} floors` : `Levels ${lo} to ${hi}`)), btn("", () => G.show(sim.map.sites[id]), { icon: "eye", tone: "mini", title: "Show me" })),
@@ -91,7 +94,8 @@ export function dungeons(G) {
           h("div.vital", h("small", "Threat"), bar(D.threat / 100, D.threat > 75 ? "bad" : D.threat > 45 ? "gold" : "violet", `${Math.floor(D.threat)}%`)),
           h("div.row", h("img.face", { src: G.picture("bosses", boss.id, { w: 34, h: 34 }), width: 68, height: 68, alt: "" }), h("div.grow", h("small", beaten ? "Next boss" : "Boss"), h("p", boss.name), h("small", D.clears ? `Cleared ${plural(D.clears, "time")}` : D.best ? `Deepest floor reached: ${Math.min(D.best, d.floors)}` : "No one has gone down yet"))),
           runs.map((r) => { const up = r.party.map((i) => sim.actor(i)).filter((a) => a && a.hp > 0); return h("div.run", { key: r.id }, h("div.grow", h("p", `${plural(up.length, "adventurer")}, floor ${r.floor}`), h("small", r.boss ? "Facing the boss!" : `Room ${r.room} of ${d.rooms}, ${RUNWORD[r.phase] ?? ""}`)), btn("Watch", () => G.watch(r.id), { icon: "eye", tone: "gold" })); }),
-          h("div.row", h("span.chip", { title: "Bounty" }, ico("scroll"), D.bounty ? `${short(D.bounty)} bounty` : "No bounty"), h("span.grow"), [50, 250].map((n) => btn(`+${n}`, () => did(G, sim.postBounty(id, n)), { icon: "gold", off: !guild || S.gold < n, title: guild ? "Add to the bounty for clearing it" : "Bounties need an adventurers' guild" })))]);
+          h("div.row", h("span.chip", { title: "Bounty" }, ico("scroll"), D.bounty ? `${short(D.bounty)} bounty` : "No bounty"), h("span.grow"), [50, 250].map((n) => btn(`+${n}`, () => did(G, sim.postBounty(id, n)), { icon: "gold", off: !guild || S.gold < n, title: guild ? "Add to the bounty for clearing it" : "Bounties need an adventurers' guild" }))),
+          !S.raid && h("div.row", btn("Call them out", () => { if (did(G, sim.callRaid(id))) G.close(); }, { icon: "bell", tone: canCall(sim, id).ok ? "" : "quiet", title: "Blow the horn: a raid now, and half as much again for beating it" }), h("small.grow", "A raid now, for half as much again"))]);
     }) ] };
 }
 
@@ -125,7 +129,7 @@ export function goals(G) { const { sim, reg } = G; return sim.S.goals.active.map
 export function letter(G) {
   const { sim, reg } = G, e = reg.find("events", sim.S.letters.open); if (!e) return G.reply ? { title: "Sealed and sent", body: [h("p", G.reply), h("div.acts", btn("Close", () => G.close(), { tone: "gold" }))] } : null;
   const word = { gold: "gold", renown: "renown", mood: "mood", influence: "influence", threat: "threat" }, give = (c) => Object.entries(c.effects).filter(([k]) => k !== "hero").map(([k, n]) => h("span.chip", { class: (n < 0) !== (k === "threat") ? "short" : "" }, `${n > 0 ? "+" : ""}${n} ${word[k] ?? reg.find("resources", k)?.name.toLowerCase() ?? k}`));
-  return { title: e.title, body: [h("div.row", ico(e.icon ?? "scroll", 48), h("p.grow", e.text)), h("div.choices", e.choices.map((c, i) => { const ok = canChoose(sim, c); return h("button.choice", { key: i, type: "button", disabled: !ok, onclick: () => { const r = sim.answer(i); if (did(G, r)) G.reply = r.then; G.refresh(); } }, h("strong", c.label), h("span", give(c), c.effects.hero && h("span.chip", "A veteran joins")), !ok && h("small", "The town can't afford it")); })), dim("It will keep. The town goes on meanwhile.")] };
+  return { title: e.title, body: [h("div.row.from", facePic(G, e.who, 88) ?? ico(e.icon ?? "scroll", 48), h("div.grow", e.who && h("small", `From ${reg.get("speakers", e.who).name}`), h("p", e.text))), h("div.choices", e.choices.map((c, i) => { const ok = canChoose(sim, c); return h("button.choice", { key: i, type: "button", disabled: !ok, onclick: () => { const r = sim.answer(i); if (did(G, r)) G.reply = r.then; G.refresh(); } }, h("strong", c.label), h("span", give(c), c.effects.hero && h("span.chip", "A veteran joins")), !ok && h("small", "The town can't afford it")); })), dim("It will keep. The town goes on meanwhile.")] };
 }
 const CODEX = { mobs: ["Monsters", "skull"], bosses: ["Bosses", "crown"], classes: ["Adventurers", "adventurer"], villagers: ["Villagers", "people"], items: ["Goods", "bag"], buildings: ["Buildings", "house"] };
 export function codex(G) {
@@ -145,8 +149,9 @@ export function menu(G) {
     h("div.acts", btn("Save game", () => G.open("saves"), { icon: "save", tone: "gold" }), btn("Quick save", () => G.quickSave(), { icon: "save", off: G.busy }), btn("Load last save", () => G.loadLast(), { icon: "flag", off: G.busy || !G.lastOwn() })), h("div.acts", btn("Codex", () => G.open("codex"), { icon: "skull" }), btn("Diary", () => G.open("diary"), { icon: "scroll" }), btn("Title screen", () => G.toTitle(), { icon: "flag" })), dim("The town also saves itself every half minute, and keeps the start of each of the last four days."),
     h("h3", "Sound"), check("sound", "Music and sound"), slide("music", "Music"), slide("sfx", "Effects"),
     h("h3", "Picture"), check("plain", "Plain lettering", "Swaps the pixel face for your system's."), check("shake", "Screen shake"), h("div.row", h("strong.grow", "Pixels"), [["Big", 270], ["Normal", 360], ["Fine", 480]].map(([n, v]) => btn(n, () => G.set("lines", v), { tone: s.lines === v ? "gold" : "" }))),
+    h("h3", "Characters"), dim("Elowen, the captain and the others tell you about goals, raids and dungeons."), h("div.row", [["Everything", "all"], ["Main moments", "key"], ["Never", "off"]].map(([n, v]) => btn(n, () => G.set("guide", v), { tone: (s.guide ?? "all") === v ? "gold" : "" }))), h("div.row", btn("Tell me again", () => { G.sim.S.heard = {}; G.say("They will explain everything from the start", "good"); }, { icon: "smile" })),
     h("h3", "Controls"), table((G.touch ? fingers : list).map(([a, b]) => [b, a])), dim(G.touch ? "With a keyboard there are keys for all of this too." : "Everything also works by touch: twist two fingers to turn, pinch to zoom, hold the ground to walk."),
-    h("p.dim.legal", "Effects by pixelfx (MIT). Music and lettering made for this game."),
+    h("p.dim.legal", "Effects by pixelfx (MIT). Music and lettering made for this game. Characters drawn with OpenAI's image generator."),
   ] };
 }
 /** How a run that has just ended went, and what each of the party did. */

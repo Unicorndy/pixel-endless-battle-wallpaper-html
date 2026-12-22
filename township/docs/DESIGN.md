@@ -43,6 +43,14 @@ packs (data) -> Registry -> Sim (state + rules, no screen) --events--> Stage (3D
 - Models have no textures: the shader draws brick, planks, shingles and so on at 16 dots to the tile.
 - A pixelfx effect is simulated once and recorded; every later use replays the recording. That is what makes dozens at once affordable.
 
+## Who says what, and the music
+
+- `js/talk.js` holds a queue of scenes. `hear()` in `app.js` turns events into moments (`talk.tell("raid:warn", e)`); `talk.watch()` looks once a second for things that have become true (a first sale, an empty larder).
+- A raid warning goes to the front of the queue. Small talk waits while something is being built, or a panel is open on a small screen. What a town has been told is in its save (`S.heard`).
+- `js/ui/talk.js` draws the box; between redraws `type()` adds letters. `style.css`: `--k` is how many screen pixels one unit of a portrait takes, 1 or 2. Portraits are smooth (`image-rendering: auto`), everything else in the interface is pixel art.
+- `mood()` in `app.js` names the moment and `scoreFor()` in `audio/music.js` picks the piece. Pieces are laid out by `band()`: sections of chords, a tune, how full the band is. Notes marked `hi` play only when `stir()` is 0.5 or more.
+- The wallpaper's audio engine is used as it is, with room for 80 voices instead of 48: the new pieces drop drums at 48.
+
 ## Numbers and balance
 - Growth by level: `stats` in `combat.js`. Common monsters are scaled by `MOB` there. XP: `xpFor` in `people.js`.
 - What the tools showed on 2026-12-22, for a bot playing at normal speed:
@@ -55,3 +63,4 @@ packs (data) -> Registry -> Sim (state + rules, no screen) --events--> Stage (3D
 | different bosses at 80 min | 4 | 4 | 3 |
 
 - Boss fights at matching level last 16 to 80 s. A party three levels short loses to the first two bosses.
+- Raids (`RAID` in `js/sim/delve.js`, in days): the first at 3.7, then every 2.5 to 3.5, sighted 0.8 ahead, at least 1.25 apart, or called out 0.6 after the last. Size is 60% for the first, then 90% plus threat / 220, and 35% more for a great raid. The warlord is 6 levels up with three times the health.
