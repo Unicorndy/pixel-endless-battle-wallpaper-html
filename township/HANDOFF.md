@@ -13,6 +13,9 @@ Markdown, because sessions are wiped.
 Second request, same day: saved games, so the player can load the last saved point, and a way to see how the adventurers are fighting
 in the dungeons. Both done: see "Saving and loading" and "Watching the fights" in `README.md`.
 
+Third request, same day: panels could not scroll and hid what was at the bottom. Fixed; `check.mjs scroll swipe` guards it. The root
+`README.md` now presents both games.
+
 ## Decisions
 
 | Decision | Why |
@@ -30,8 +33,8 @@ in the dungeons. Both done: see "Saving and loading" and "Watching the fights" i
 
 Built file: `Endless Township.html` in the repository root.
 
-In git: on the local branch `endless-township`, not pushed. It holds `township/`, the built file, `CLAUDE.md` and `wallpaper/js/audio/`
-(Township imports it). The rest of the wallpaper is not in git. `origin` is the pixelfx authors' own repository, so push to one of the user's.
+In git: both games are on the local branch `endless-township`, not pushed. `origin` is the pixelfx authors' own repository, so push to one of
+the user's. The older `Endless Fighting Wallpaper*.html` files, the request notes and `README-GITHUB.md` are left out of git on purpose.
 
 The user's private copy online: (the link is in the owner's own notes) (only they can open it). To update it, publish the
 built file as `index.html` to that same artifact, not a new one. It declares the capabilities `db` and `user` (for saves); keep both, or the
@@ -51,7 +54,7 @@ In the base game: 26 monsters, 9 bosses, 11 classes, 13 villagers, 26 buildings,
 |---|---|
 | `node township/tools/build.mjs` | writes the built file. **Run after every change** |
 | `node --test township/tests/` | content, rules, saves, long games, build |
-| `node township/tools/check.mjs [mouse dungeon touch shelf saves]` | plays the built page with real clicks and taps |
+| `node township/tools/check.mjs [mouse dungeon touch shelf scroll swipe saves]` | plays the built page with real clicks and taps |
 | `node township/tools/duel.mjs [dungeon ...]` | how long fights last, who wins |
 | `node township/tools/bot.mjs 60 fernvale 5` | plays an hour with no screen, prints how the town fared |
 | `node township/tools/grow.mjs 14 fernvale 5 /tmp/town.json roads` | writes a grown town's save |
@@ -68,6 +71,9 @@ In the base game: 26 monsters, 9 bosses, 11 classes, 13 villagers, 26 buildings,
 - Do not use `gallery/fonts/PatchPixel-Regular.woff2` (all rights reserved). `js/ui/font.js` makes the game's own lettering.
 
 - WebGL wipes the canvas after each frame: a picture for a save must be read in the same step it is drawn (`grab` in `app.js`).
+- `#ui > * { pointer-events: none }` outranked `.panel`, so the wheel fell through panels to the map and nothing scrolled. Checks that scroll from script
+  cannot see this: use real wheel and touch events over plain text, and leave over half a second between wheel turns.
+- Moving an element in the page resets its scrolling. `patch()` in `js/ui/dom.js` takes out what has gone first, so that an open panel stays put.
 - A class name is shared by the whole page: a new `.tag` once moved the title's `p.tag`. Scope new styles to their panel.
 
 ## Known limits and ideas

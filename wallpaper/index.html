@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#100d1a"><title>Endless Battle</title><link rel="stylesheet" href="./style.css"></head>
+<body><canvas id="battle" aria-label="An endless animated battle between adventurers and monsters"></canvas>
+<span class="sr" id="riftStatus" role="status"></span>
+<progress class="sr" id="riftHealth" aria-label="Rift sovereign health" hidden></progress>
+<div id="chrome"><header><span class="sigil" aria-hidden="true">✦</span><div class="title"><h1>ENDLESS BATTLE</h1><p>THE BATTLE NEVER ENDS</p></div>
+<div id="quick" role="group" aria-label="Sound and statistics">
+<button id="musicBtn" class="tog" type="button" aria-pressed="false" title="Battle music on or off (M)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2h8v2.4H8V12a2.6 2.6 0 1 1-2-2.5V2zM12 4.4h2V10a2.6 2.6 0 1 1-2-2.5V4.4z"/></svg><span>MUSIC</span></button>
+<button id="sfxBtn" class="tog" type="button" aria-pressed="false" title="Combat sound effects on or off (S)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3.2v10.4L5 10H2V6zm9-.6a3.6 3.6 0 0 1 0 5.2V5.4zm1.6-2.6a7 7 0 0 1 0 10.4l-1-1.1a5.5 5.5 0 0 0 0-8.2l1-1.1z"/></svg><span>SOUND</span></button>
+<button id="nextTrack" type="button" title="Select next track without changing sound (N)" aria-label="Next track" aria-describedby="trackName">NEXT TRACK ▸<small id="trackName" role="status"></small></button>
+<label class="vol" title="Master volume"><span class="sr">Master volume</span><input id="volumeQuick" type="range" min="0" max="100" step="5"></label>
+<button id="statsBtn" class="tog" type="button" aria-pressed="false" title="Battle statistics on or off (T)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 9h3v5H2V9zm4.5-6h3v11h-3V3zM11 6h3v8h-3V6z"/></svg><span>STATS</span></button>
+</div>
+<button id="open" type="button" aria-expanded="false" aria-controls="panel" title="Settings">⚙ <span>SETTINGS</span></button></header>
+<aside id="statsPanel" aria-label="Battle statistics" hidden>
+<div class="stats-head"><strong>BATTLE STATISTICS</strong><span id="stState"></span></div>
+<p id="stDuel" class="duel"></p>
+<div class="tally"><div class="hero"><b id="stFallen">0</b><small>HEROES FALLEN</small></div><div class="horde"><b id="stSlain">0</b><small>MONSTERS SLAIN</small></div></div>
+<div class="tug" aria-hidden="true"><i id="stBar"></i></div>
+<dl id="stRows"></dl>
+</aside>
+<p id="audioNote" role="status" hidden></p>
+<section id="panel" hidden aria-label="Wallpaper settings"><div class="panel-head"><div><small>TAILOR THE BATTLE</small><h2>WALLPAPER SETTINGS</h2></div><button id="close" type="button" aria-label="Close settings">×</button></div>
+<h3>BATTLE</h3>
+<p class="hint">Campaign archive (all visits)<br><span id="archive">Reading archive…</span></p>
+<label for="speed">Combat speed <output id="speedOut"></output></label><input id="speed" type="range" min="0.5" max="4" step="0.25">
+<label for="weatherEvery">Weather changes <output id="weatherOut"></output></label><input id="weatherEvery" type="range" min="15" max="180" step="15">
+<label for="weatherMode">Weather</label><select id="weatherMode"><option value="auto">Changing weather</option><option value="clear">Clear</option><option value="cloudy">Overcast</option><option value="rain">Rain</option><option value="storm">Thunderstorm</option><option value="snow">Snow</option><option value="blizzard">Blizzard</option><option value="fog">Fog</option><option value="windy">Gale</option><option value="sandstorm">Sandstorm</option><option value="ashfall">Ashfall</option></select>
+<label for="dayLength">Day / night cycle <output id="dayOut"></output></label><input id="dayLength" type="range" min="60" max="900" step="30">
+<label for="seasonMode">Season</label><select id="seasonMode"><option value="cycle">Turning seasons</option><option value="spring">Spring</option><option value="summer">Summer</option><option value="autumn">Autumn</option><option value="winter">Winter</option></select>
+<label for="timeMode">Time of day</label><select id="timeMode"><option value="cycle">Cycle</option><option value="day">Day</option><option value="dusk">Dusk</option><option value="night">Night</option><option value="dawn">Dawn</option></select>
+<label class="check"><input id="regrowth" type="checkbox"> Regrow scenery</label>
+<h3>SOUND</h3>
+<label for="track">Battle score</label><select id="track"></select>
+<label class="check"><input id="music" type="checkbox"> Battle music</label>
+<label for="musicVolume">Music volume <output id="musicOut"></output></label><input id="musicVolume" type="range" min="0" max="100" step="5">
+<label class="check"><input id="sfx" type="checkbox"> Combat sound effects</label>
+<label for="sfxVolume">Effects volume <output id="sfxOut"></output></label><input id="sfxVolume" type="range" min="0" max="100" step="5">
+<label for="volume">Master volume <output id="volumeOut"></output></label><input id="volume" type="range" min="0" max="100" step="5">
+<p class="hint" id="audioHint">Sound stays off until you switch it on. It is silent while the battle is paused or the page is hidden.</p>
+<h3>DISPLAY</h3>
+<label class="check"><input id="stats" type="checkbox"> Show battle statistics</label>
+<label class="check"><input id="hud" type="checkbox"> Show health and battle labels</label>
+<label class="check"><input id="polish" type="checkbox"> Extra light effects and vignette</label>
+<label class="check" title="Two armies in the distance behind the duel: banners, siege engines, fires and smoke. Scenery only: it never changes the fight."><input id="warfront" type="checkbox"> Distant armies and siege engines</label>
+<label class="check" title="Extra effects chosen for what happens: a second flourish on blows and spells, loot, passing creatures, a weather layer in the sky, a wipe when the battlefield changes. Decoration only: it never changes the fight. Switch it off on a slow machine."><input id="flair" type="checkbox"> Showcase effects (blows, spells, sky and wildlife)</label>
+<label class="check"><input id="flashes" type="checkbox"> Full lightning flashes</label><label class="check" title="Blows, falls and the sovereigns' earthquakes. Earthquakes are also stilled when your system asks for reduced motion."><input id="shake" type="checkbox"> Screen shake (blows and earthquakes)</label>
+<div class="actions"><button id="pause" type="button">PAUSE</button><button id="fullscreen" type="button">FULLSCREEN</button><button id="reset" type="button">RESET</button></div><p class="hint">Space: pause · H: hide all controls · F: fullscreen<br>M: music · N: next track · S: sound effects · T: statistics</p></section></div><button id="restore" type="button" hidden title="Show controls (H)" aria-label="Show controls">⚙</button><div id="error" role="alert" hidden></div><script type="module" src="./js/app.js"></script></body></html>
